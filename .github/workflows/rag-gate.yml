@@ -1,0 +1,27 @@
+# Example: block pull requests that lower RAG quality.
+# Needs two repository settings: the secret RAG_BENCHMARK_TOKEN (a project API token from Settings)
+# and the variables RAG_BENCHMARK_API_URL and RAG_BENCHMARK_PROJECT_ID.
+name: RAG quality gate
+
+on:
+  pull_request:
+    paths:
+      - "backend/app/rag/**"
+      - "backend/app/llm/**"
+      - "backend/app/presets.py"
+  workflow_dispatch:
+
+jobs:
+  rag-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Skip quietly on forks and before the project is connected.
+    if: ${{ vars.RAG_BENCHMARK_API_URL != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/rag-gate
+        with:
+          api-url: ${{ vars.RAG_BENCHMARK_API_URL }}
+          project-id: ${{ vars.RAG_BENCHMARK_PROJECT_ID }}
+          api-token: ${{ secrets.RAG_BENCHMARK_TOKEN }}
+          app-url: ${{ vars.RAG_BENCHMARK_APP_URL }}

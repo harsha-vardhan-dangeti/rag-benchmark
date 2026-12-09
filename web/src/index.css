@@ -1,0 +1,63 @@
+@import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+
+/* Crash-test lab palette: graphite rig, cool test-floor grey, steel, one marker yellow. */
+@theme {
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #1e2430;
+  --color-ink-soft: #3a4350;
+  --color-steel: #5b6b7e;
+  --color-steel-light: #9aa6b4;
+  --color-rule: #d5dae0;
+  --color-floor: #edeff2;
+  --color-panel: #f8f9fa;
+  --color-marker: #f2c230;
+  --color-marker-deep: #c99a0a;
+  --color-pass: #2f8f5b;
+  --color-pass-soft: #e3f1e9;
+  --color-fail: #c2412d;
+  --color-fail-soft: #f8e4e0;
+  --color-wait: #8a6d12;
+  --color-wait-soft: #fbf1cf;
+}
+
+@layer base {
+  html {
+    background: var(--color-floor);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-variation-settings: "wdth" 100;
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Headings use the expanded width, like lettering stencilled on a test rig. */
+  h1, h2, h3, .display {
+    font-variation-settings: "wdth" 125;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+  }
+  h1 { font-size: 1.75rem; }
+  h2 { font-size: 1.2rem; }
+  h3 { font-size: 1rem; }
+  .num { font-variant-numeric: tabular-nums; }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+  ::selection { background: var(--color-marker); color: var(--color-ink); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* The one orchestrated moment: scoreboard bars measure out when a run's results first load. */
+@keyframes measure {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.measure { transform-origin: left center; animation: measure 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }

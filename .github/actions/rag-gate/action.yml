@@ -1,0 +1,54 @@
+name: RAG Benchmark quality gate
+description: >
+  Runs the project's CI subset of reviewed questions against every active setup and fails the job when a metric
+  drops below its floor or more than the allowed amount below the baseline.
+branding:
+  icon: target
+  color: yellow
+
+inputs:
+  api-url:
+    description: Base URL of the RAG Benchmark API, for example https://api.ragbench.example.com
+    required: true
+  api-token:
+    description: A project API token (rbk_...). Store it as a repository secret.
+    required: true
+  project-id:
+    description: The project to run.
+    required: true
+  app-url:
+    description: Optional base URL of the web app, used to link the scoreboard from the job summary.
+    required: false
+    default: ""
+  subset:
+    description: Questions to answer. Defaults to the project's CI subset size (20).
+    required: false
+    default: ""
+  timeout-minutes:
+    description: Give up waiting for the run after this long.
+    required: false
+    default: "20"
+
+outputs:
+  run-id:
+    description: The run that was started.
+    value: ${{ steps.gate.outputs.run-id }}
+  passed:
+    description: "true when the gate passed."
+    value: ${{ steps.gate.outputs.passed }}
+
+runs:
+  using: composite
+  steps:
+    - id: gate
+      shell: bash
+      env:
+        RAG_API_URL: ${{ inputs.api-url }}
+        RAG_API_TOKEN: ${{ inputs.api-token }}
+        RAG_PROJECT_ID: ${{ inputs.project-id }}
+        RAG_APP_URL: ${{ inputs.app-url }}
+        RAG_SUBSET: ${{ inputs.subset }}
+        RAG_TIMEOUT_MINUTES: ${{ inputs.timeout-minutes }}
+        RAG_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        RAG_GIT_REF: ${{ github.head_ref || github.ref_name }}
+      run: python3 "${{ github.action_path }}/gate.py"

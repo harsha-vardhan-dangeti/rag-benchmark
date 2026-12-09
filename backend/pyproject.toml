@@ -1,0 +1,45 @@
+[project]
+name = "rag-benchmark"
+version = "0.1.0"
+description = "Crash-test lab for RAG systems: run several retrieval designs through the same graded exam and report which one to ship."
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "sqlalchemy>=2.0.30",
+  "psycopg[binary]>=3.2",
+  "pgvector>=0.3.6",
+  "pydantic>=2.8",
+  "pydantic-settings>=2.4",
+  "python-multipart>=0.0.9",
+  "rq>=2.0",
+  "redis>=5.0",
+  "httpx>=0.27",
+  "pypdf>=5.0",
+  "beautifulsoup4>=4.12",
+  "tiktoken>=0.8",
+  "numpy>=1.26",
+  "fastembed>=0.4",
+  "flashrank>=0.2.9",
+  "openai>=1.50",
+  "pyjwt[crypto]>=2.9",
+  "cryptography>=43",
+  "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+ragas = ["ragas>=0.2", "langchain-openai>=0.2"]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-timeout>=2.3"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+timeout = 120

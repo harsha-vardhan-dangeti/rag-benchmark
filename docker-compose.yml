@@ -1,0 +1,78 @@
+# Local stack for RAG Benchmark.
+#   docker compose up -d db redis          -> just the data services (dev: run api/workers with uv)
+#   docker compose --profile app up -d     -> everything, including api and both workers
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ragbench
+    ports:
+      - "55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ragbench"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "56379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    profiles: ["app"]
+    build: ./backend
+    command: ["sh", "-c", "python -m app.migrate && uvicorn app.main:app --host 0.0.0.0 --port 8100"]
+    env_file: [{ path: .env, required: false }]
+    environment:
+      DATABASE_URL: postgresql+psycopg://rag_app:rag_app@db:5432/ragbench
+      ADMIN_DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/ragbench
+      REDIS_URL: redis://redis:6379/0
+      STORAGE_DIR: /data/storage
+      MODEL_CACHE_DIR: /data/models
+    ports: ["8100:8100"]
+    volumes: [appdata:/data]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  ingest-worker:
+    profiles: ["app"]
+    build: ./backend
+    command: ["python", "-m", "app.workers.run", "ingest"]
+    env_file: [{ path: .env, required: false }]
+    environment:
+      DATABASE_URL: postgresql+psycopg://rag_app:rag_app@db:5432/ragbench
+      ADMIN_DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/ragbench
+      REDIS_URL: redis://redis:6379/0
+      STORAGE_DIR: /data/storage
+      MODEL_CACHE_DIR: /data/models
+    volumes: [appdata:/data]
+    depends_on: [api]
+
+  eval-worker:
+    profiles: ["app"]
+    build: ./backend
+    command: ["python", "-m", "app.workers.run", "eval"]
+    env_file: [{ path: .env, required: false }]
+    environment:
+      DATABASE_URL: postgresql+psycopg://rag_app:rag_app@db:5432/ragbench
+      ADMIN_DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/ragbench
+      REDIS_URL: redis://redis:6379/0
+      STORAGE_DIR: /data/storage
+      MODEL_CACHE_DIR: /data/models
+    volumes: [appdata:/data]
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  appdata:

@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RAG Benchmark: find out which RAG setup to ship</title>
+  <meta name="description" content="Upload your documents and RAG Benchmark tells you which retrieval setup to ship: a reviewed test set, four setups side by side, quality, latency and cost per question, and a CI gate that blocks regressions." />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #1e2430; --ink-soft: #2d3442; --steel: #5b6b7e; --steel-light: #9aa6b4;
+      --rule: #d5dae0; --floor: #edeff2; --panel: #f8f9fa; --marker: #f2c230;
+      --pass: #2f8f5b; --fail: #c2412d;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; background: var(--floor); color: var(--ink); font: 400 17px/1.6 Archivo, system-ui, sans-serif; }
+    a { color: inherit; }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    h1, h2, h3 { font-stretch: 125%; line-height: 1.1; margin: 0; letter-spacing: -0.01em; }
+    h1 { font-size: clamp(2.3rem, 4.4vw, 3.6rem); font-weight: 750; max-width: 16ch; }
+    h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 700; }
+    h3 { font-size: 1.1rem; font-weight: 650; }
+    p { margin: 0; }
+    .num { font-variant-numeric: tabular-nums; }
+    .lede { font-size: 1.2rem; color: var(--ink-soft); max-width: 56ch; margin-top: 20px; }
+    .muted { color: var(--steel); }
+    .small { font-size: 0.9rem; }
+
+    header.top { background: var(--ink); color: #fff; }
+    header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-stretch: 125%; text-decoration: none; }
+    nav.links { display: flex; gap: 22px; font-size: 0.95rem; }
+    nav.links a { text-decoration: none; color: rgba(255,255,255,.78); }
+    nav.links a:hover { color: #fff; }
+    @media (max-width: 680px) { nav.links a:not(.cta) { display: none; } }
+
+    .btn { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 20px; border-radius: 8px;
+           font: 600 1rem Archivo, sans-serif; text-decoration: none; cursor: pointer; border: 0; }
+    .btn.primary { background: var(--ink); color: #fff; }
+    .btn.primary:hover { background: var(--ink-soft); }
+    .btn.secondary { background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule); }
+    .btn.secondary:hover { box-shadow: inset 0 0 0 1px var(--steel-light); }
+
+    section { padding: 88px 0; }
+    .hero { padding: 72px 0 96px; }
+    .hero-grid { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 48px; align-items: center; }
+    @media (max-width: 960px) { .hero-grid { grid-template-columns: 1fr; } }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+
+    /* The one bold thing: the scoreboard. */
+    .board { background: var(--ink); color: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 48px -24px rgba(30,36,48,.45); }
+    .board-head { display: flex; align-items: center; gap: 16px; padding: 22px 24px; }
+    .board-head .label { font-size: .8rem; color: var(--steel-light); }
+    .board-head .pick { font-stretch: 125%; font-weight: 700; font-size: 1.6rem; line-height: 1.15; }
+    .board table { width: 100%; border-collapse: collapse; background: var(--panel); color: var(--ink); font-size: .92rem; }
+    .board th { text-align: left; font-weight: 400; color: var(--steel); padding: 10px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+    .board td { padding: 12px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+    .board tr:last-child td { border-bottom: 0; }
+    .board th:first-child, .board td:first-child { padding-left: 22px; }
+    .board th:last-child, .board td:last-child { padding-right: 22px; text-align: right; }
+    .board tr.rec td { background: rgba(242,194,48,.13); }
+    .bar { display: flex; align-items: center; gap: 10px; min-width: 120px; }
+    .bar b { width: 44px; }
+    .track { flex: 1; height: 8px; border-radius: 99px; background: rgba(213,218,224,.75); overflow: hidden; }
+    .fill { height: 100%; border-radius: 99px; background: var(--steel); transform-origin: left; animation: measure 900ms cubic-bezier(.2,.7,.2,1) both; }
+    .rec .fill { background: var(--marker); }
+    @keyframes measure { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @media (prefers-reduced-motion: reduce) { .fill { animation: none; } }
+    .board .claim { background: var(--panel); color: var(--ink); border-top: 1px solid var(--rule); padding: 14px 24px; font-size: .92rem; }
+    .board-scroll { overflow-x: auto; }
+
+    .problem { background: var(--panel); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+    .two { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 56px; }
+    @media (max-width: 860px) { .two { grid-template-columns: 1fr; gap: 28px; } }
+    .problem ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 18px; }
+    .problem li { padding-left: 18px; border-left: 3px solid var(--rule); }
+    .problem li strong { display: block; }
+
+    ol.flow { list-style: none; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; counter-reset: step; }
+    ol.flow li { counter-increment: step; padding: 0 20px 0 0; position: relative; }
+    ol.flow li::before { content: counter(step); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+      background: var(--panel); box-shadow: inset 0 0 0 1px var(--rule); font-weight: 650; margin-bottom: 14px; font-variant-numeric: tabular-nums; }
+    ol.flow li::after { content: ""; position: absolute; top: 17px; left: 42px; right: 8px; height: 1px; background: var(--rule); }
+    ol.flow li:last-child::after { display: none; }
+    ol.flow p { font-size: .95rem; color: var(--steel); margin-top: 6px; }
+    @media (max-width: 900px) { ol.flow { grid-template-columns: 1fr; gap: 24px; } ol.flow li::after { display: none; } }
+
+    .findings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 36px; }
+    @media (max-width: 860px) { .findings { grid-template-columns: 1fr; } }
+    .finding { background: var(--panel); border-radius: 10px; box-shadow: inset 0 0 0 1px var(--rule); padding: 22px; }
+    .finding .big { font-stretch: 125%; font-weight: 700; font-size: 1.9rem; line-height: 1.1; margin-bottom: 8px; }
+    .note { margin-top: 24px; font-size: .92rem; color: var(--steel); max-width: 80ch; }
+
+    table.compare { width: 100%; border-collapse: collapse; margin-top: 32px; font-size: .95rem; background: var(--panel); border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--rule); }
+    table.compare th, table.compare td { text-align: left; vertical-align: top; padding: 16px 18px; border-bottom: 1px solid var(--rule); }
+    table.compare thead th { font-weight: 400; color: var(--steel); }
+    table.compare tbody th { font-weight: 650; white-space: nowrap; }
+    table.compare tr.us { background: rgba(30,36,48,.04); }
+    .compare-scroll { overflow-x: auto; }
+
+    .tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 36px; }
+    @media (max-width: 860px) { .tiers { grid-template-columns: 1fr; } }
+    .tier { background: var(--panel); border-radius: 10px; box-shadow: inset 0 0 0 1px var(--rule); padding: 26px; display: flex; flex-direction: column; gap: 14px; }
+    .tier.feature { background: var(--ink); color: #fff; box-shadow: none; }
+    .tier.feature .muted { color: var(--steel-light); }
+    .tier ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+
+    .limits ol { margin: 28px 0 0; padding-left: 20px; display: grid; gap: 14px; max-width: 80ch; }
+    footer { border-top: 1px solid var(--rule); padding: 32px 0 48px; font-size: .9rem; color: var(--steel); }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="#">
+        <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#1E2430"/><path d="M16 3a13 13 0 0 1 13 13H16z" fill="#F2C230"/><path d="M16 29A13 13 0 0 1 3 16h13z" fill="#F2C230"/><circle cx="16" cy="16" r="13" fill="none" stroke="#F2C230" stroke-width="1.5"/></svg>
+        RAG Benchmark
+      </a>
+      <nav class="links" aria-label="Page sections">
+        <a href="#how">How it works</a>
+        <a href="#demo">Kubernetes demo</a>
+        <a href="#compare">How it compares</a>
+        <a href="#pricing">Pricing</a>
+        <a class="cta" href="http://localhost:5180" data-app-link>Open the app</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <h1>Find out which RAG setup to ship.</h1>
+          <p class="lede">
+            Upload the documents your bot answers from. RAG Benchmark builds an exam from them, puts four retrieval setups through
+            it, and tells you which one wins on quality, speed and cost, with the questions that prove it.
+          </p>
+          <div class="actions">
+            <a class="btn primary" href="http://localhost:5180" data-app-link>Try it on your documents</a>
+            <a class="btn secondary" href="#demo">See the Kubernetes results</a>
+          </div>
+        </div>
+
+        <figure class="board" style="margin:0" aria-label="Scoreboard from the Kubernetes demo run">
+          <div class="board-head">
+            <svg width="44" height="44" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#1E2430"/><path d="M16 3a13 13 0 0 1 13 13H16z" fill="#F2C230"/><path d="M16 29A13 13 0 0 1 3 16h13z" fill="#F2C230"/><circle cx="16" cy="16" r="13" fill="none" stroke="#F2C230" stroke-width="1.5"/></svg>
+            <div>
+              <p class="label">Ship this setup</p>
+              <p class="pick">Hybrid search + reranker</p>
+            </div>
+          </div>
+          <div class="board-scroll">
+            <table class="num">
+              <thead>
+                <tr><th>Setup</th><th>Quality</th><th>Hit rate</th><th>MRR</th><th>p95</th></tr>
+              </thead>
+              <tbody>
+                <tr class="rec"><td><b>D</b> Hybrid + rerank</td><td><div class="bar"><b>0.818</b><span class="track"><span class="fill" style="display:block;width:81.8%"></span></span></div></td><td>0.914</td><td>0.723</td><td>1.14 s</td></tr>
+                <tr><td><b>C</b> Hybrid search</td><td><div class="bar"><b>0.768</b><span class="track"><span class="fill" style="display:block;width:76.8%"></span></span></div></td><td>0.889</td><td>0.648</td><td>25 ms</td></tr>
+                <tr><td><b>A</b> Small chunks</td><td><div class="bar"><b>0.766</b><span class="track"><span class="fill" style="display:block;width:76.6%"></span></span></div></td><td>0.852</td><td>0.680</td><td>15 ms</td></tr>
+                <tr><td><b>B</b> Big chunks</td><td><div class="bar"><b>0.693</b><span class="track"><span class="fill" style="display:block;width:69.3%"></span></span></div></td><td>0.778</td><td>0.608</td><td>17 ms</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figcaption class="claim">
+            Hybrid + rerank scores 6% higher than hybrid search alone (0.818 vs 0.768), but is 1.11 s slower at p95.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="problem">
+      <div class="wrap two">
+        <h2>RAG bots fail quietly.</h2>
+        <ul>
+          <li><strong>They answer wrong with confidence.</strong> A bot that retrieves the wrong passage still writes a fluent answer. Nobody notices until a user does.</li>
+          <li><strong>Setups get picked on feel.</strong> Chunk size, hybrid search and rerankers are chosen because a few test questions "felt better", not because anyone measured.</li>
+          <li><strong>Changes ship without a check.</strong> A new chunker or model goes out, quality drops two points, and there was no test that could have failed.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="how">
+      <div class="wrap">
+        <h2>Test a RAG pipeline the way you test code.</h2>
+        <p class="lede">Broad platforms give you tracing and dashboards, then leave the experiment design to you. RAG Benchmark does one job, end to end.</p>
+        <ol class="flow">
+          <li><h3>Connect documents</h3><p>Upload PDF, HTML or Markdown, or link a GitHub folder.</p></li>
+          <li><h3>Review the exam</h3><p>An LLM drafts about 80 questions, each tied to the sentence that answers it. A person approves, fixes or deletes every one, then freezes the set.</p></li>
+          <li><h3>Pick setups</h3><p>Presets for small and big chunks, hybrid keyword and vector search, and a reranker. Or build your own.</p></li>
+          <li><h3>Read the scoreboard</h3><p>Context recall, precision, faithfulness and answer relevancy, plus latency and cost per question, ranked.</p></li>
+          <li><h3>Gate pull requests</h3><p>A GitHub Action runs 20 questions on every PR and fails it if any score drops more than 0.05 below the baseline.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="demo" class="problem">
+      <div class="wrap">
+        <h2>What it found on the Kubernetes docs</h2>
+        <p class="lede">
+          189 pages of the Kubernetes concepts documentation, an exam of 81 questions, four setups, run on a laptop with no paid
+          API calls.
+        </p>
+        <div class="findings">
+          <div class="finding">
+            <p class="big num">0.852 to 0.889</p>
+            <p>Hybrid search raised hit rate over vector search alone, at the same chunk size. Exact terms like <i>terminationGracePeriodSeconds</i> are where keyword search earns its place.</p>
+          </div>
+          <div class="finding">
+            <p class="big num">+1.1 s</p>
+            <p>The cross-encoder reranker lifted MRR from 0.648 to 0.723, putting the right passage nearer the top, and cost about 1.1 s at p95 on CPU.</p>
+          </div>
+          <div class="finding">
+            <p class="big num">0.693</p>
+            <p>Big 1,024-token chunks came last on every metric. Fewer, larger passages crowd out the one sentence that answers the question.</p>
+          </div>
+        </div>
+        <p class="note">
+          How to read these numbers: this run used the offline mode, so quality is the mean of hit rate and MRR (did search find
+          the passage that answers each question, and how near the top). Answers were written extractively and not graded by an
+          LLM judge. The 81 questions were drafted by an LLM and every evidence quote was checked against its source by a script;
+          the human review of each question is still to be done. Results on Kubernetes docs don't carry over to your documents,
+          which is the point of running it on your own.
+        </p>
+      </div>
+    </section>
+
+    <section id="compare">
+      <div class="wrap">
+        <h2>How it compares</h2>
+        <p class="lede">
+          LangSmith, Langfuse and Arize already anchor LLM observability and evaluation, and eval-first tools like Confident AI and
+          DeepEval compete too. RAG Benchmark is not trying to replace them. It answers a narrower question.
+        </p>
+        <div class="compare-scroll">
+          <table class="compare">
+            <thead>
+              <tr><th scope="col">Tool</th><th scope="col">What it's built for</th><th scope="col">Where it's stronger</th><th scope="col">Where RAG Benchmark differs</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">LangSmith</th><td>Tracing, datasets and experiments for LLM apps, close to the LangChain ecosystem.</td><td>Production tracing, prompt iteration, team workflows, maturity.</td><td>Ships the comparison itself: preset retrieval setups, a reviewed exam built from your documents, and a ranked answer.</td></tr>
+              <tr><th scope="row">Langfuse</th><td>Open-source tracing, prompt management and evaluations.</td><td>Self-hosting, observability of live traffic, broad integrations.</td><td>Focuses on before-launch decisions and the CI gate rather than on monitoring.</td></tr>
+              <tr><th scope="row">Arize (Phoenix and AX)</th><td>Observability and evaluation for LLM and ML systems.</td><td>Drift and production analysis, large-scale monitoring.</td><td>Smaller scope: chunking, search mode and reranker trade-offs on one document set.</td></tr>
+              <tr><th scope="row">Confident AI and DeepEval</th><td>An evaluation framework with many metrics, run like unit tests, plus a hosted platform.</td><td>Breadth of metrics, test-style workflows in Python.</td><td>Builds and indexes the retrieval setups for you, and has a human review step for the exam.</td></tr>
+              <tr class="us"><th scope="row">RAG Benchmark</th><td>Choosing a retrieval setup for your documents, and keeping it from regressing.</td><td colspan="2">Narrow by design. It does not trace production traffic, collect user feedback or manage prompts. Pair it with one of the tools above for that.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="pricing" class="problem">
+      <div class="wrap">
+        <h2>Pricing</h2>
+        <p class="lede">A sketch of the plans. The demo is free to run on your own machine today.</p>
+        <div class="tiers">
+          <div class="tier">
+            <h3>Free</h3>
+            <ul><li>One document set</li><li>Up to 50 questions</li><li>Manual runs</li></ul>
+          </div>
+          <div class="tier feature">
+            <h3>Team</h3>
+            <ul><li>CI gate on pull requests</li><li>Run history and baselines</li><li>Several document sets</li></ul>
+          </div>
+          <div class="tier">
+            <h3>Enterprise</h3>
+            <ul><li>Self-hosted, or in your own VPC</li><li>Your documents never leave your network</li></ul>
+            <p class="muted small">Most companies won't upload internal documents to a third party, so this plan runs where the documents already are.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="limits">
+      <div class="wrap">
+        <h2>What it can't tell you</h2>
+        <ol>
+          <li><strong>The grader is an LLM.</strong> LLM judges can be lenient, inconsistent between runs, and partial to long answers. Check a sample of the grades by hand.</li>
+          <li><strong>The exam is only as good as its questions.</strong> Skip the review and the system grades itself with its own blind spots.</li>
+          <li><strong>Every graded run costs money.</strong> That's why the CI gate uses 20 questions, not 80, and every run has a token budget.</li>
+          <li><strong>It tests before launch, not in production.</strong> It doesn't watch live traffic.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>RAG Benchmark. Demo data from the Kubernetes documentation, © The Kubernetes Authors, CC BY 4.0.</span>
+      <a href="http://localhost:5180" data-app-link>Open the app</a>
+    </div>
+  </footer>
+  <script>
+    // Point app links at the deployed app: set <html data-app-url="https://app.example.com">.
+    const app = document.documentElement.dataset.appUrl
+    if (app && /^https?:\/\//.test(app)) document.querySelectorAll('[data-app-link]').forEach((a) => (a.href = app))
+  </script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+import { AlertTriangle, LoaderCircle } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { cn } from '@/lib/utils'
+
+/** The crash-test target: the mark on the logo and on the setup a run recommends. */
+export function TargetMark({ size = 20, className }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className={className}>
+      <circle cx="16" cy="16" r="15" fill="#1E2430" />
+      <path d="M16 3a13 13 0 0 1 13 13H16z" fill="#F2C230" />
+      <path d="M16 29A13 13 0 0 1 3 16h13z" fill="#F2C230" />
+      <circle cx="16" cy="16" r="13" fill="none" stroke="#F2C230" strokeWidth="1.5" />
+    </svg>
+  )
+}
+
+const TONES: Record<string, string> = {
+  ready: 'bg-pass-soft text-pass',
+  completed: 'bg-pass-soft text-pass',
+  approved: 'bg-pass-soft text-pass',
+  frozen: 'bg-ink text-white',
+  done: 'bg-pass-soft text-pass',
+  failed: 'bg-fail-soft text-fail',
+  deleted: 'bg-fail-soft text-fail',
+  budget_exceeded: 'bg-fail-soft text-fail',
+  pending: 'bg-wait-soft text-wait',
+  draft: 'bg-wait-soft text-wait',
+  drafting: 'bg-wait-soft text-wait',
+  queued: 'bg-wait-soft text-wait',
+  indexing: 'bg-wait-soft text-wait',
+  running: 'bg-wait-soft text-wait',
+}
+
+const LABELS: Record<string, string> = {
+  budget_exceeded: 'Budget reached',
+  pending: 'Needs review',
+  draft: 'In review',
+  drafting: 'Drafting',
+}
+
+export function Status({ value, className }: { value: string; className?: string }) {
+  const working = ['drafting', 'queued', 'indexing', 'running'].includes(value)
+  return (
+    <span className={cn('inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium', TONES[value] ?? 'bg-floor text-steel', className)}>
+      {working && <LoaderCircle size={12} className="animate-spin" />}
+      {LABELS[value] ?? value.charAt(0).toUpperCase() + value.slice(1)}
+    </span>
+  )
+}
+
+export function Panel({ children, className }: { children: ReactNode; className?: string }) {
+  return <section className={cn('rounded-lg bg-panel ring-1 ring-rule', className)}>{children}</section>
+}
+
+export function ErrorNote({ error }: { error: unknown }) {
+  if (!error) return null
+  return (
+    <p role="alert" className="flex items-start gap-2 rounded-md bg-fail-soft px-3 py-2 text-sm text-fail">
+      <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+      {error instanceof Error ? error.message : String(error)}
+    </p>
+  )
+}
+
+export function Loading({ label = 'Loading' }: { label?: string }) {
+  return (
+    <p className="flex items-center gap-2 py-10 text-sm text-steel">
+      <LoaderCircle size={16} className="animate-spin" /> {label}…
+    </p>
+  )
+}
+
+export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="rounded-lg border border-dashed border-steel-light px-6 py-10 text-center">
+      <h3>{title}</h3>
+      {children && <div className="mx-auto mt-2 max-w-md text-sm text-steel">{children}</div>}
+      {action && <div className="mt-5 flex justify-center">{action}</div>}
+    </div>
+  )
+}
+
+/** A horizontal measurement bar for a 0–1 score. */
+export function ScoreBar({ value, best, animate }: { value: number | null | undefined; best?: boolean; animate?: boolean }) {
+  const pct = value === null || value === undefined ? 0 : Math.max(0, Math.min(1, value)) * 100
+  return (
+    <div className="relative h-2 w-full overflow-hidden rounded-full bg-rule/70">
+      <div
+        className={cn('h-full rounded-full', best ? 'bg-marker' : 'bg-steel', animate && 'measure')}
+        style={{ width: `${pct}%` }}
+      />
+    </div>
+  )
+}
