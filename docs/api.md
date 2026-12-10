@@ -33,7 +33,7 @@ used. See [Auth and security](auth-and-security.md).
 ```
 
 Poll the resource named by `id` until its `status` is final, or poll `GET /jobs/{job_id}`. `POST /runs` also
-answers `202`, with the full run; poll `GET /runs/{run_id}`.
+answers `202`, with the full run including its `job_id`; poll `GET /runs/{run_id}` or the job.
 
 **Errors.** Errors are FastAPI's `{"detail": "…"}` with a sentence meant for people. The web app shows `detail`
 as is.
@@ -107,9 +107,9 @@ as is.
 
 | Method | Path | What it does |
 |---|---|---|
-| `POST` | `/runs` | `{project_id, test_set_id?, setup_ids?, token_budget?, subset?, trigger, git_sha?, git_ref?}`. **202**. |
+| `POST` | `/runs` | `{project_id, test_set_id?, setup_ids?, token_budget?, subset?, trigger, git_sha?, git_ref?}`. **202**. **409** when the monthly token limit is used up. |
 | `GET` | `/projects/{id}/runs` | Newest first, `?limit=50`. |
-| `GET` | `/runs/{id}` | Status, progress (`jobs_done` of `jobs_total`), tokens, cost and, once finished, `summary`. |
+| `GET` | `/runs/{id}` | Status, progress (`jobs_done` of `jobs_total`), tokens, cost, `job_id` and, once finished, `summary`. |
 | `GET` | `/runs/{id}/results` | Per-question answers, passages and scores. Filters: `setup_id`, `test_case_id`, `failed_only`. Sort: `position`, `worst`, `best`, `slowest`. Paged with `limit` (max 500) and `offset`. |
 | `POST` | `/runs/{id}/gate` | Apply floors and baseline comparison to a finished run. Returns `passed`, `reasons`, `checks`, the 5 lowest-scoring questions and the summary. |
 | `POST` | `/projects/{id}/baselines` | `{run_id, setup_ids?}`: make a completed run the baseline. |
@@ -121,7 +121,7 @@ as is.
 | Method | Path | What it does |
 |---|---|---|
 | `GET` | `/settings` | Org name, settings, masked key hint, whether the server has a key, and 30 days of usage. |
-| `PUT` | `/settings` | `{default_token_budget, monthly_token_limit, judge_model}`. |
+| `PUT` | `/settings` | `{default_token_budget, monthly_token_limit, judge_model}`. `GET` also returns `tokens_this_month`. |
 | `PUT` | `/settings/keys/openai` | Save the org's own OpenAI key, encrypted. |
 | `DELETE` | `/settings/keys/openai` | Remove it. |
 | `GET` | `/settings/api-tokens` | CI tokens (prefix and last use only). |

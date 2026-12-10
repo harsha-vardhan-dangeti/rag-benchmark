@@ -56,5 +56,13 @@ def set_job(org_id: str, job_id: str | None, status: str, error: str | None = No
                 {"s": status, "e": error, "j": job_id})
 
 
+def set_run_job(org_id: str, run_id: str, status: str, error: str | None = None) -> None:
+    """Keep the run's job row (kind 'run', created by POST /runs) in step with the run itself."""
+    with tenant_tx(org_id) as conn:
+        execute(conn, "UPDATE jobs SET status = :s, error = :e, updated_at = now() "
+                      "WHERE kind = 'run' AND ref_id = :r AND status IN ('queued', 'running')",
+                {"s": status, "e": error, "r": run_id})
+
+
 def new_id() -> str:
     return str(uuid.uuid4())

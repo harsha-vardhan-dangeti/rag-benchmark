@@ -1,6 +1,7 @@
 # Data model
 
-The whole schema lives in [`backend/migrations/001_init.sql`](../backend/migrations/001_init.sql). It is
+The schema is created by [`backend/migrations/001_init.sql`](../backend/migrations/001_init.sql) and adjusted by
+the numbered files after it. It is
 Postgres 17 with the `vector` (pgvector) and `pgcrypto` extensions. Every table except `schema_migrations` has an
 `org_id` column and a forced row-level security policy (see [Auth and security](auth-and-security.md#tenant-isolation)).
 
@@ -76,7 +77,7 @@ erDiagram
     document_sets {
         uuid document_set_id PK
         uuid project_id FK
-        text source_type "upload, github, drive, local"
+        text source_type "upload, github, local"
         text source_uri
         text status
     }
@@ -188,11 +189,11 @@ erDiagram
 
 | Table | One row is… | Notes |
 |---|---|---|
-| `orgs` | a team (tenant) | `settings` holds org preferences such as `default_token_budget` and `judge_model`. |
+| `orgs` | a team (tenant) | `settings` holds `default_token_budget`, `monthly_token_limit` and `judge_model`. |
 | `members` | a user in an org | Created on first sign-in: each new user gets a personal org as `owner`. |
 | `org_secrets` | an encrypted secret | Today only `openai_api_key`. `hint` is the masked form shown in Settings. |
 | `projects` | one document bot | `gate_config` defaults to floors hit rate 0.6 and MRR 0.4, `max_drop` 0.05, `ci_subset` 20. |
-| `document_sets` | a batch of files | `source_uri` is `github:owner/repo/path@ref` for linked folders. |
+| `document_sets` | a batch of files | `source_type` is `upload`, `github` or `local` (the demo). `source_uri` is `github:owner/repo/path@ref` for linked folders. |
 | `documents` | one file | Unique on `(document_set_id, filename)`. `text` stays `NULL` until the worker parses it. |
 | `chunk_configs` | a `(chunk_size, overlap)` pair in a project | Created on demand by the ingest worker. Size must be between 64 and 8192 tokens. |
 | `indexes` | a built index | Key `(document_set_id, chunk_config_id, embedding_model)`. |
@@ -278,9 +279,18 @@ stateDiagram-v2
 
 ### Jobs
 
-`jobs.status` goes `queued` → `running` → `done` or `failed` for ingest, GitHub fetch, index and draft jobs. Run
-jobs are created with kind `run` but the eval worker never updates them, so they stay `queued`; follow
-`runs.status` instead.
+```mermaid
+stateDiagram-v2
+    [*] --> queued: route creates the job and returns 202
+    queued --> running: worker picks it up
+    running --> done
+    running --> failed: error stored in jobs.error
+```
+
+Every kind follows these states: `ingest`, `index`, `draft` and `run`. A `run` job follows its run: `running`
+when `start_run` splits it into batches, `done` when the run is `completed`, and `failed` (with the reason) when
+the run is `failed` or `budget_exceeded`. `RunOut.job_id` gives the run's job id. Migration
+`002_close_known_gaps.sql` brought older run jobs, which used to stay `queued`, up to date.
 
 ## Indexes and search
 

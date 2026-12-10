@@ -105,7 +105,8 @@ flowchart TD
   run did not produce (a judge metric in offline mode) is skipped.
 - **Allowed drop** defaults to 0.05 (`max_drop`). The baseline is averaged over the same questions, so a
   20-question CI run is never compared with an 81-question average.
-- **Budget.** A run that stopped at its token budget always fails, with that as the first reason.
+- **Budget.** A run that stopped at its token budget or at the org's monthly token limit always fails, with that
+  as the first reason.
 - **The baseline never moves by itself.** A passing pull request does not become the new baseline. Someone sets
   it on purpose after reviewing an improvement, so quality cannot slide down 0.04 at a time.
 

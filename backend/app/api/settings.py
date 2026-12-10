@@ -8,6 +8,7 @@ from app.auth import Principal, hash_token, new_api_token, require_user
 from app.config import get_settings
 from app.db import execute, one, rows, tenant_tx
 from app.keys import encrypt, hint
+from app.limits import tokens_this_month
 from app.schemas import ApiTokenIn, ApiTokenOut, KeyIn, OrgSettings, SettingsOut
 
 router = APIRouter(prefix="/settings", tags=["settings"])
@@ -21,10 +22,12 @@ def read_settings(p: Principal = Depends(require_user)) -> SettingsOut:
         usage = rows(conn, """SELECT kind, model, sum(tokens)::bigint AS tokens, sum(cost_usd)::float AS cost_usd
                               FROM usage_events WHERE created_at > now() - interval '30 days'
                               GROUP BY kind, model ORDER BY cost_usd DESC, tokens DESC""")
+        month_tokens = tokens_this_month(conn)
     return SettingsOut(org_id=p.org_id, org_name=org["name"], settings=OrgSettings(**(org["settings"] or {})),
                        openai_key_hint=key["hint"] if key else None, server_openai_key=bool(get_settings().openai_api_key),
                        usage_30d=usage, tokens_30d=sum(u["tokens"] for u in usage),
-                       cost_30d_usd=round(sum(u["cost_usd"] for u in usage), 6))
+                       cost_30d_usd=round(sum(u["cost_usd"] for u in usage), 6),
+                       tokens_this_month=month_tokens)
 
 
 @router.put("", response_model=SettingsOut)

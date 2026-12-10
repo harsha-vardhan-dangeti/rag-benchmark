@@ -3728,6 +3728,11 @@
      },
      "source_type": {
       "type": "string",
+      "enum": [
+       "upload",
+       "github",
+       "local"
+      ],
       "title": "Source Type"
      },
      "source_uri": {
@@ -3814,6 +3819,11 @@
      },
      "source_type": {
       "type": "string",
+      "enum": [
+       "upload",
+       "github",
+       "local"
+      ],
       "title": "Source Type"
      },
      "source_uri": {
@@ -4742,6 +4752,19 @@
       "type": "boolean",
       "title": "Is Baseline",
       "default": false
+     },
+     "job_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job Id",
+      "description": "The background job for this run; GET /jobs/{job_id} follows it too."
      }
     },
     "type": "object",
@@ -4956,6 +4979,12 @@
      "cost_30d_usd": {
       "type": "number",
       "title": "Cost 30D Usd"
+     },
+     "tokens_this_month": {
+      "type": "integer",
+      "title": "Tokens This Month",
+      "description": "Tokens used since the 1st of this month (UTC), counted against monthly_token_limit.",
+      "default": 0
      }
     },
     "type": "object",

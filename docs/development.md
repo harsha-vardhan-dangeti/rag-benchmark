@@ -25,9 +25,10 @@ make test    # migrates, then runs pytest in backend/
 
 | File | What it proves |
 |---|---|
-| `tests/test_api_flow.py` | The whole product loop over HTTP: create a project (with 4 presets), upload Markdown and HTML, index, import an exam, review, freeze, run, read the scoreboard, set a baseline, create a CI token, call the gate with it, and check the token cannot reach another project. |
+| `tests/test_api_flow.py` | The whole product loop over HTTP: create a project (with 4 presets), upload Markdown and HTML, index, import an exam, review, freeze, run, read the scoreboard, set a baseline, create a CI token, call the gate with it, and check the token cannot reach another project. Also: each run's job follows the run, and the monthly token limit stops a running run and refuses new runs and drafting. |
 | `tests/test_tenant_isolation.py` | Row-level security: another org sees nothing, cannot update or delete, cannot insert into your org, and no org context sees no rows. |
 | `tests/test_metrics_and_chunking.py` | Evidence matching across formatting and chunk boundaries, hit rate, MRR, answer F1, chunk size and overlap, table splitting with headers, RRF and keyword queries, scoreboard ranking and backed claims. |
+| `tests/test_schema_rules.py` | Rules the database enforces itself, such as the allowed document sources. |
 | `tests/test_gate_and_judge.py` | Gate floors and baseline drops, same-question baseline comparison, the built-in judge against the RAGAS definitions (with a fake model), and a judge failure becoming a missing score. |
 
 How the test environment is set up (`tests/conftest.py`):
@@ -140,7 +141,8 @@ GitHub folders show the pattern (`backend/app/sources.py`):
 2. The fetch function downloads files and calls `store_files(conn, org_id, set_id, [(filename, bytes, url)])`,
    which handles hashing, storage and change detection, then calls `ingest_document_set`.
 3. On failure, set the document set to `failed` with a readable `error`, and fail the job.
-4. `source_type` is constrained in the schema (`upload`, `github`, `drive`, `local`); a new value needs a migration.
+4. `source_type` is constrained in the schema (`upload`, `github`, `local`) and in `DocumentSetOut`; a new value
+   needs a migration that replaces `document_sets_source_type_check`, as `002_close_known_gaps.sql` does.
 
 ### Change the database schema
 

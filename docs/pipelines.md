@@ -160,6 +160,7 @@ the web app before the set can be frozen.
 - the test set is frozen (the newest frozen one if none is named);
 - every chosen setup has a ready index;
 - setups that use OpenAI models have a key;
+- the org's monthly token limit, if set, is not used up;
 - the budget comes from the request, else the org's `default_token_budget`, else 2,000,000 tokens;
 - a CI run (`trigger: ci`) answers only the project's `ci_subset`.
 
@@ -182,8 +183,8 @@ sequenceDiagram
     W1->>Q: enqueue eval_batch for each batch
     par one job per batch, any worker
         Q->>W1: eval_batch(setup, 10 question ids)
-        W1->>DB: still running? tokens_used below budget?
-        alt over budget
+        W1->>DB: still running? below the run budget and the monthly limit?
+        alt over a budget
             W1->>DB: status budget_exceeded
         else
             loop each question not already answered
@@ -206,7 +207,9 @@ Failure handling:
   finishes.
 - `eval_batch` jobs are not retried by RQ (`retries=0`). The unique key on `run_results` would make a retry safe,
   but a failed batch is reported rather than silently repeated.
-- `finalize_run` locks the run row, so two batches finishing at once cannot both write a summary.
+- `finalize_run` locks the run row, so two batches finishing at once cannot both write a summary. It then sets
+  the run's job to `done` or `failed`.
+- If `start_run` itself fails, the run is finalised as `failed` with the reason, rather than left `queued`.
 - A run is `failed` if every answer errored, `budget_exceeded` if the budget stopped it, otherwise `completed`.
 
 ## 5. Scoring a single answer

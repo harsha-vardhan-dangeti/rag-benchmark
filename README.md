@@ -255,7 +255,7 @@ docs/               developer documentation and diagrams
 ## Development
 
 ```bash
-make test       # 17 backend tests, including the full HTTP loop and tenant isolation
+make test       # 21 backend tests, including the full HTTP loop and tenant isolation
 make build      # type-check and build the web app
 make gen-api    # regenerate the web app's API types after changing backend/app/schemas.py
 make validate   # check every evidence quote in the demo exam against its source

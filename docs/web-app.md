@@ -187,8 +187,6 @@ web/src/
   pages/                one file per route
 ```
 
-`App.tsx` and `assets/hero.png` are left over from the Vite starter and are not used.
-
 ## Common changes
 
 - **A new screen:** add the page under `pages/`, add the route in `main.tsx`, and, if it is a project step, a tab in

@@ -91,7 +91,7 @@ class DocumentSetOut(BaseModel):
     document_set_id: UUID
     project_id: UUID
     name: str
-    source_type: str
+    source_type: Literal["upload", "github", "local"]
     source_uri: str | None
     status: str
     error: str | None
@@ -277,6 +277,7 @@ class RunOut(BaseModel):
     started_at: datetime | None
     finished_at: datetime | None
     is_baseline: bool = False
+    job_id: UUID | None = Field(None, description="The background job for this run; GET /jobs/{job_id} follows it too.")
 
 
 class RunResultOut(BaseModel):
@@ -352,6 +353,7 @@ class SettingsOut(BaseModel):
     usage_30d: list[dict[str, Any]]
     tokens_30d: int
     cost_30d_usd: float
+    tokens_this_month: int = Field(0, description="Tokens used since the 1st of this month (UTC), counted against monthly_token_limit.")
 
 
 class KeyIn(BaseModel):

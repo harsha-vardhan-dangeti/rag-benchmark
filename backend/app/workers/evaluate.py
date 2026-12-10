@@ -18,8 +18,9 @@ from app.db import execute, one, rows, tenant_tx
 from app.evaluation.judge import make_judge
 from app.evaluation.metrics import answer_f1, evidence_in_chunk, hit_rate, mrr, relevance_flags
 from app.evaluation.report import summarize
-from app.jobqueue import EVAL, enqueue, set_job
+from app.jobqueue import EVAL, enqueue, set_job, set_run_job
 from app.keys import llm_for_org
+from app.limits import monthly_usage
 from app.llm.adapter import LLMError, Usage, UsageMeter, split_model
 from app.rag.answer import answer as answer_question
 from app.rag.retrieval import retrieve
@@ -123,6 +124,14 @@ def select_cases(conn, test_set_id: str, subset: int | None) -> list[dict[str, A
 
 
 def start_run(org_id: str, run_id: str) -> None:
+    try:
+        _start_run(org_id, run_id)
+    except Exception as e:  # noqa: BLE001 - a run that cannot start is failed, never left queued
+        traceback.print_exc()
+        finalize_run(org_id, run_id, error=f"The run could not start ({type(e).__name__}: {e})"[:1000])
+
+
+def _start_run(org_id: str, run_id: str) -> None:
     with tenant_tx(org_id) as conn:
         run = one(conn, "SELECT * FROM runs WHERE run_id = :r", {"r": run_id})
         cases = select_cases(conn, str(run["test_set_id"]), run["subset"])
@@ -130,6 +139,7 @@ def start_run(org_id: str, run_id: str) -> None:
                    for sid in run["setup_ids"] for i in range(0, len(cases), BATCH_SIZE)]
         execute(conn, "UPDATE runs SET status = 'running', started_at = now(), jobs_total = :n WHERE run_id = :r",
                 {"n": len(batches), "r": run_id})
+    set_run_job(org_id, run_id, "running")
     if not batches:
         finalize_run(org_id, run_id, error="The test set has no approved questions.")
         return
@@ -164,6 +174,11 @@ def _eval_batch(org_id: str, run_id: str, setup_id: str, case_ids: list[str]) ->
             return
         if run["tokens_used"] >= run["token_budget"]:
             execute(conn, "UPDATE runs SET status = 'budget_exceeded' WHERE run_id = :r AND status = 'running'", {"r": run_id})
+            return
+        month = monthly_usage(conn, org_id)
+        if month.exhausted:
+            execute(conn, "UPDATE runs SET status = 'budget_exceeded', error = coalesce(error || E'\\n', '') || :e "
+                          "WHERE run_id = :r AND status = 'running'", {"e": month.message(), "r": run_id})
             return
         snap = run["snapshot"]
         setup = snap["setups"][setup_id]
@@ -285,6 +300,13 @@ def finalize_run(org_id: str, run_id: str, error: str | None = None) -> None:
         execute(conn, "UPDATE runs SET status = :s, summary = CAST(:sum AS jsonb), finished_at = :f, "
                       "error = coalesce(:e, error) WHERE run_id = :r",
                 {"s": status, "sum": _json(summary), "f": datetime.now(timezone.utc), "e": error, "r": run_id})
+        final_error = error or run["error"]
+    # A run that answered everything is done; one that failed or stopped at a budget is reported as failed.
+    if status == "completed":
+        set_run_job(org_id, run_id, "done")
+    else:
+        reason = final_error or ("Stopped at the token budget." if status == "budget_exceeded" else "The run failed.")
+        set_run_job(org_id, run_id, "failed", str(reason)[:1000])
 
 
 def usage_cost(u: Usage) -> float:

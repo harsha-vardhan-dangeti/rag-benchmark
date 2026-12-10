@@ -190,6 +190,7 @@ Rules the layers follow:
 | `backend/app/migrate.py` | Applies `backend/migrations/*.sql` in order under an advisory lock; records them in `schema_migrations`. |
 | `backend/app/auth.py` | Resolves the caller to a `Principal` from a Supabase JWT, a `rbk_` API token, or dev mode. |
 | `backend/app/jobqueue.py` | RQ queues `ingest` and `eval`; `enqueue` (or inline with `INLINE_JOBS=true`); `jobs` table rows. |
+| `backend/app/limits.py` | The monthly token limit: tokens used this UTC month, and whether the limit is used up. |
 | `backend/app/keys.py` | Fernet encryption of bring-your-own OpenAI keys; `llm_for_org` picks the org's key or the server's. |
 | `backend/app/storage.py` | Raw file storage: `LocalStorage` (disk) or `SupabaseStorage`; object keys are `org/set/hash-name`. |
 | `backend/app/sources.py` | Lists and downloads a public GitHub folder, then hands off to ingestion. |
@@ -297,6 +298,10 @@ Every model call returns a `Usage(model, tokens_in, tokens_out)`. Price per mill
   the answer. `judge_cost_usd` holds the grading overhead, kept separate so it never inflates a setup's cost.
 - `runs.tokens_used` and `runs.cost_usd` are summed after each batch. The run stops early with status
   `budget_exceeded` when `tokens_used` reaches `token_budget`.
+- The org's optional **monthly token limit** (Settings) counts every `usage_events` row since the 1st of the
+  month, UTC (`app/limits.py`). Once it is used up, `POST /runs` and drafting answer 409, and a running run stops
+  at its next batch with status `budget_exceeded`. Indexing is never blocked, so a document set is never left
+  half-indexed, but its tokens count. Local models record no tokens, so offline mode never reaches the limit.
 - `usage_events` gets one row per `(kind, model)` per job, with `kind` one of `embed`, `answer`, `judge` or
   `draft`. Settings shows the last 30 days from this table.
 
@@ -323,11 +328,8 @@ The scoreboard reports cost in rupees using `USD_TO_INR` (default 84).
 
 These are true of the code today. Each is a place to be careful, not a hidden feature.
 
-- Google Drive is accepted as a `source_type` in the schema, but no route or worker fetches from it.
+- Google Drive is not a document source. Upload files or link a public GitHub folder.
 - Supabase sign-in and Supabase Storage are implemented but have not been run against a live Supabase project.
 - The LLM judge, drafting and OpenAI answering are tested against a fake client, not the OpenAI API.
-- `web/src/App.tsx` is the unused Vite starter component; `main.tsx` does not import it.
-- `monthly_token_limit` can be saved in Settings but nothing enforces it yet; only the per-run `token_budget` is
-  enforced.
-- Only one migration exists. There is no down-migration; schema changes are new numbered `.sql` files.
+- Migrations only go forward. There is no down-migration; schema changes are new numbered `.sql` files.
 - The hosted Vercel site has no public API behind it (see [Deployment](deployment.md#making-the-hosted-app-work-for-everyone)).

@@ -831,8 +831,11 @@ export interface components {
             project_id: string;
             /** Name */
             name: string;
-            /** Source Type */
-            source_type: string;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "upload" | "github" | "local";
             /** Source Uri */
             source_uri: string | null;
             /** Status */
@@ -871,8 +874,11 @@ export interface components {
             project_id: string;
             /** Name */
             name: string;
-            /** Source Type */
-            source_type: string;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "upload" | "github" | "local";
             /** Source Uri */
             source_uri: string | null;
             /** Status */
@@ -1258,6 +1264,11 @@ export interface components {
              * @default false
              */
             is_baseline: boolean;
+            /**
+             * Job Id
+             * @description The background job for this run; GET /jobs/{job_id} follows it too.
+             */
+            job_id?: string | null;
         };
         /** RunResultOut */
         RunResultOut: {
@@ -1331,6 +1342,12 @@ export interface components {
             tokens_30d: number;
             /** Cost 30D Usd */
             cost_30d_usd: number;
+            /**
+             * Tokens This Month
+             * @description Tokens used since the 1st of this month (UTC), counted against monthly_token_limit.
+             * @default 0
+             */
+            tokens_this_month: number;
         };
         /** SetupConfig */
         SetupConfig: {

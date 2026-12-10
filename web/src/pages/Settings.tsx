@@ -102,7 +102,10 @@ function RunDefaults() {
           <Field label="Token budget per run" hint="A run stops when it reaches this.">
             <Input type="number" min={1000} step={1000} className="num" value={budget} onChange={(e) => setBudget(e.target.value)} />
           </Field>
-          <Field label="Monthly token limit" hint="Empty means no limit.">
+          <Field
+            label="Monthly token limit"
+            hint={`${int(s.tokens_this_month)} used since the 1st (UTC). Runs and drafting stop at the limit; empty means no limit.`}
+          >
             <Input type="number" min={1000} step={1000} className="num" placeholder="No limit" value={monthly} onChange={(e) => setMonthly(e.target.value)} />
           </Field>
         </div>

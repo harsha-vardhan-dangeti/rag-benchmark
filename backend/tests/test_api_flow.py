@@ -20,7 +20,7 @@ CASES = [
 ]
 
 
-def test_full_loop():
+def test_full_loop(monkeypatch):
     c = TestClient(app)
     assert c.get("/me").json()["offline_mode"] is True
 
@@ -77,6 +77,8 @@ def test_full_loop():
     assert len(summary["setups"]) == 4 and summary["quality_basis"] == ["hit_rate", "mrr"]
     assert summary["setups"][0]["metrics"]["hit_rate"]["mean"] == 1.0
     assert run["snapshot"]["test_set"]["version"] == 1
+    # The run's background job follows the run to the end.
+    assert run["job_id"] and c.get(f"/jobs/{run['job_id']}").json()["status"] == "done"
 
     page = c.get(f"/runs/{run['run_id']}/results", params={"limit": 5, "sort": "worst"}).json()
     assert page["total"] == 12 and len(page["items"]) == 5
@@ -94,6 +96,32 @@ def test_full_loop():
 
     history = c.get(f"/projects/{pid}/history").json()
     assert len(history) == 8
+
+    # The monthly token limit stops a run that is already going, at its next batch...
+    import app.workers.evaluate as evaluate
+    from app.limits import MonthlyUsage
+
+    monkeypatch.setattr(evaluate, "monthly_usage", lambda conn, org_id: MonthlyUsage(used=5_000, limit=1_000))
+    stopped = c.get(f"/runs/{c.post('/runs', json={'project_id': pid}).json()['run_id']}").json()
+    assert stopped["status"] == "budget_exceeded" and "monthly token limit" in stopped["error"]
+    job = c.get(f"/jobs/{stopped['job_id']}").json()
+    assert job["status"] == "failed" and "monthly token limit" in job["error"]
+    monkeypatch.undo()
+
+    # ...and refuses new runs and drafting once this month's usage reaches it.
+    from app.db import execute, tenant_tx
+
+    org_id = c.get("/me").json()["org_id"]
+    c.put("/settings", json={"default_token_budget": 2_000_000, "monthly_token_limit": 1_000})
+    with tenant_tx(org_id) as conn:
+        execute(conn, "INSERT INTO usage_events (org_id, project_id, kind, model, tokens) VALUES (:o, :p, 'answer', 'test', 1000)",
+                {"o": org_id, "p": pid})
+    assert c.get("/settings").json()["tokens_this_month"] >= 1_000
+    refused = c.post("/runs", json={"project_id": pid})
+    assert refused.status_code == 409 and "monthly token limit" in refused.json()["detail"]
+    refused = c.post(f"/projects/{pid}/test-sets/draft", json={"document_set_id": ds_id, "name": "more"})
+    assert refused.status_code == 409 and "monthly token limit" in refused.json()["detail"]
+    c.put("/settings", json={"default_token_budget": 2_000_000, "monthly_token_limit": None})
 
     # The token cannot reach another project.
     other = c.post("/projects", json={"name": "pytest other"}).json()

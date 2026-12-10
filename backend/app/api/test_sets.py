@@ -8,6 +8,7 @@ from app.api.common import excerpt, get_owned, get_project
 from app.auth import Principal, get_principal
 from app.db import execute, one, rows, tenant_tx
 from app.jobqueue import EVAL, create_job, enqueue
+from app.limits import monthly_usage
 from app.schemas import (
     Accepted, DraftRequest, TestCaseIn, TestCaseOut, TestCasePatch, TestSetDetail, TestSetImport, TestSetOut,
 )
@@ -56,6 +57,9 @@ def draft(project_id: str, body: DraftRequest, p: Principal = Depends(get_princi
     with tenant_tx(p.org_id) as conn:
         get_project(conn, p, project_id)
         ds = get_owned(conn, p, "document_sets", "document_set_id", str(body.document_set_id), "Document set")
+        month = monthly_usage(conn, p.org_id)
+        if month.exhausted:
+            raise HTTPException(status.HTTP_409_CONFLICT, month.message())
         if ds["status"] != "ready":
             raise HTTPException(status.HTTP_409_CONFLICT, "The document set is not indexed yet.")
         ts = one(conn, """INSERT INTO test_sets (org_id, project_id, document_set_id, name, status)

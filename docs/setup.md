@@ -79,7 +79,7 @@ the frozen exam over every setup and prints the scoreboard.
 ```bash
 curl -s localhost:8100/health              # {"status":"ok"}
 curl -s localhost:8100/me | python3 -m json.tool   # dev user, offline_mode: true without a key
-make test                                  # 17 backend tests (needs make db)
+make test                                  # 21 backend tests (needs make db)
 make build                                 # type-check and build the web app
 ```
 
@@ -122,7 +122,8 @@ With a key:
 Existing setups keep their models. To compare with OpenAI models, add setups on the **Setups** tab (**Add setup**
 preselects the new default models), or add all four standard setups at once with
 `POST /projects/{id}/setups/presets`, then let the new indexes build. Every run has a token budget (2,000,000 tokens by default, changeable in
-Settings), and Settings shows the last 30 days of spending.
+Settings). You can also set a monthly token limit for the whole team, and Settings shows the last 30 days of
+spending.
 
 ## Optional: everything in Docker
 
