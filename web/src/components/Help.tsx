@@ -1,7 +1,8 @@
 import * as D from '@radix-ui/react-dialog'
-import { CircleHelp, Search, X } from 'lucide-react'
+import { CirclePlay, CircleHelp, Search, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { GLOSSARY, JOURNEY } from '@/lib/glossary'
+import { openIntro } from '@/lib/intro'
 
 /** The header's Help button: how the product works, every term in plain words, and keyboard shortcuts. */
 export function HelpButton() {
@@ -32,6 +33,19 @@ export function HelpButton() {
             <D.Close className="rounded p-1 text-steel hover:text-ink" aria-label="Close help"><X size={18} /></D.Close>
           </div>
           <div className="flex-1 space-y-8 overflow-y-auto px-6 py-6">
+            <button
+              className="flex w-full cursor-pointer items-center gap-3 rounded-lg bg-white p-4 text-left ring-1 ring-rule hover:ring-steel-light"
+              onClick={() => {
+                setOpen(false)
+                openIntro()
+              }}
+            >
+              <CirclePlay size={22} className="shrink-0 text-ink" />
+              <span className="text-sm">
+                <span className="block font-medium">Take the 1-minute tour</span>
+                <span className="text-steel">What this app is, what it helps you decide, and how to use it.</span>
+              </span>
+            </button>
             <section>
               <h3>The four steps</h3>
               <ol className="mt-3 space-y-3">

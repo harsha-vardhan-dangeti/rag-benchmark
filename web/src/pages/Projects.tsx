@@ -1,8 +1,9 @@
-import { BookOpen, FileUp, LoaderCircle } from 'lucide-react'
+import { BookOpen, CirclePlay, FileUp, LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useCreateProject, useLoadDemo, useMe, useProjects } from '@/api/hooks'
 import { ErrorNote, Loading, Status, TargetMark } from '@/components/bits'
+import { openIntro } from '@/lib/intro'
 import { Term } from '@/components/Term'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -14,7 +15,14 @@ const DEMO_NAME = 'Kubernetes docs (demo)'
 
 export function Projects() {
   const projects = useProjects()
-  const [open, setOpen] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const [openState, setOpenState] = useState(false)
+  // ?new=1 (from the tour) opens the new-project form straight away.
+  const open = openState || !!params.get('new')
+  const setOpen = (o: boolean) => {
+    setOpenState(o)
+    if (!o && params.get('new')) setParams({}, { replace: true })
+  }
 
   if (projects.isLoading) return <Loading />
   if (projects.data?.length === 0) {
@@ -32,7 +40,16 @@ export function Projects() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1>Projects</h1>
-          <p className="mt-1 max-w-xl text-steel">One project per document bot you want to test. Open one to pick up where you left off.</p>
+          <p className="mt-1 max-w-2xl text-steel">
+            RAG Benchmark tests different ways of building a document bot on your own files and tells you which one gives the
+            best answers. Each project is one bot; open one to pick up where you left off.
+          </p>
+          <button
+            className="mt-2 inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-ink underline decoration-rule underline-offset-4 hover:decoration-ink"
+            onClick={openIntro}
+          >
+            <CirclePlay size={16} /> New here? Take the 1-minute tour
+          </button>
         </div>
         <Button onClick={() => setOpen(true)}>New project</Button>
       </div>

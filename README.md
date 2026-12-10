@@ -118,6 +118,8 @@ The first screen offers two ways in: **Open the example** adds the Kubernetes pr
 are ready to review while it indexes in the background), or **Start a project** with your own files. Inside a
 project, the numbered tabs follow the four steps and a bar under them always names the next one. Every technical
 term has a plain-language explanation behind its underline or **?** icon, and **Help** in the header lists them all.
+The first time the app opens, a five-page tour explains what it is, what it helps you decide and how to use it;
+replay it from **Help** or the link on the Projects page.
 
 Or, from the command line:
 

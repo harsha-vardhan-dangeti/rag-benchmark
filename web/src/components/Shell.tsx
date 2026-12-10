@@ -4,6 +4,7 @@ import { useMe } from '@/api/hooks'
 import { supabase } from '@/auth/supabase'
 import { TargetMark } from './bits'
 import { HelpButton } from './Help'
+import { Intro } from './Intro'
 import { cn } from '@/lib/utils'
 
 export function Shell() {
@@ -61,6 +62,7 @@ export function Shell() {
         )}
         <Outlet />
       </main>
+      <Intro />
     </div>
   )
 }
