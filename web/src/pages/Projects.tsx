@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Field, Input, Textarea } from '@/components/ui/input'
 import { when } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import type { components } from '@/api/schema'
 import { JOURNEY } from '@/lib/glossary'
 
 const DEMO_NAME = 'Kubernetes docs (demo)'
@@ -57,25 +59,7 @@ export function Projects() {
       <ul className="grid gap-4 md:grid-cols-2">
         {projects.data?.map((p) => (
           <li key={p.project_id}>
-            <Link
-              to={`/projects/${p.project_id}`}
-              className="block h-full rounded-lg bg-panel p-5 ring-1 ring-rule transition-shadow hover:ring-steel-light"
-            >
-              <h2>{p.name}</h2>
-              {p.description && <p className="mt-1.5 line-clamp-2 text-sm text-steel">{p.description}</p>}
-              <dl className="num mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-                <div><dt className="inline text-steel">Document sets </dt><dd className="inline font-medium">{p.n_document_sets}</dd></div>
-                <div><dt className="inline text-steel">Question sets </dt><dd className="inline font-medium">{p.n_test_sets}</dd></div>
-                <div><dt className="inline text-steel">Runs </dt><dd className="inline font-medium">{p.n_runs}</dd></div>
-              </dl>
-              <p className="mt-3 flex items-center gap-2 text-sm text-steel">
-                {p.last_run ? (
-                  <>Last run {when(String(p.last_run.created_at))} <Status value={String(p.last_run.status)} /></>
-                ) : (
-                  'No runs yet. Open it to see the next step.'
-                )}
-              </p>
-            </Link>
+            <ProjectCard p={p} />
           </li>
         ))}
         {!hasDemo && (
@@ -86,6 +70,79 @@ export function Projects() {
       </ul>
       <NewProject open={open} onOpenChange={setOpen} />
     </div>
+  )
+}
+
+type Project = components['schemas']['ProjectOut']
+
+/** A project at a glance: its verdict first, if it has one, then how much is in it. */
+function ProjectCard({ p }: { p: Project }) {
+  const v = p.verdict
+  const rec = v?.setups.find((s) => s.recommended)
+  const counts = [
+    `${p.n_document_sets} document set${p.n_document_sets === 1 ? '' : 's'}`,
+    `${p.n_test_sets} question set${p.n_test_sets === 1 ? '' : 's'}`,
+    `${p.n_runs} run${p.n_runs === 1 ? '' : 's'}`,
+  ]
+  return (
+    <Link
+      to={`/projects/${p.project_id}`}
+      className="group flex h-full flex-col rounded-xl bg-white ring-1 ring-rule shadow-[0_1px_2px_rgba(30,36,48,0.05)] transition hover:shadow-[0_12px_28px_-16px_rgba(30,36,48,0.35)] hover:ring-steel-light"
+    >
+      <div className="p-6 pb-5">
+        <h2 className="text-[1.35rem] group-hover:underline group-hover:decoration-rule group-hover:underline-offset-4">{p.name}</h2>
+        {p.description && <p className="mt-1.5 line-clamp-2 text-sm text-steel">{p.description}</p>}
+      </div>
+      {v && rec ? (
+        <div className="mx-6 mb-5 rounded-lg bg-ink p-4 text-white">
+          <p className="text-xs text-white/60">Recommended after {v.n_questions ?? 'all'} questions</p>
+          <p className="display mt-1 flex items-center gap-2 text-[1.15rem]">
+            <SetupId name={rec.name} best /> {setupName(rec.name)}
+          </p>
+          <ul className="mt-3.5 space-y-1.5" aria-label="Quality of each setup">
+            {v.setups.map((s) => (
+              <li key={s.name} className="grid grid-cols-[1.25rem_minmax(0,1fr)_2.75rem] items-center gap-2.5 text-xs">
+                <span className={cn('font-semibold', s.recommended ? 'text-marker' : 'text-white/60')}>{setupId(s.name)}</span>
+                <span className="h-1.5 overflow-hidden rounded-full bg-white/10">
+                  <span
+                    className={cn('measure block h-full rounded-full', s.recommended ? 'bg-marker' : 'bg-steel')}
+                    style={{ width: `${Math.max(0, Math.min(1, s.quality ?? 0)) * 100}%` }}
+                  />
+                </span>
+                <span className={cn('num text-right', s.recommended ? 'font-semibold' : 'text-white/70')}>{s.quality?.toFixed(3) ?? 'n/a'}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <div className="mx-6 mb-5 rounded-lg border border-dashed border-steel-light/70 p-4 text-sm text-steel">
+          No results yet. Open it to see the next step.
+        </div>
+      )}
+      <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-rule px-6 py-3.5 text-sm text-steel">
+        <span className="num">{counts.join(', ')}</span>
+        {p.last_run && (
+          <span className="ml-auto flex items-center gap-2">
+            {when(String(p.last_run.created_at))} <Status value={String(p.last_run.status)} />
+          </span>
+        )}
+      </div>
+    </Link>
+  )
+}
+
+/** "D: Hybrid + rerank" → "D". Preset setups are named with a letter; others fall back to their first letter. */
+function setupId(name: string) {
+  return /^([A-Z0-9]{1,2}):/.exec(name)?.[1] ?? name.charAt(0).toUpperCase()
+}
+function setupName(name: string) {
+  return name.replace(/^[A-Z0-9]{1,2}:\s*/, '')
+}
+function SetupId({ name, best }: { name: string; best?: boolean }) {
+  return (
+    <span className={cn('num grid size-6 shrink-0 place-items-center rounded-md text-[0.8rem] font-bold', best ? 'bg-marker text-ink' : 'bg-white/10 text-white')}>
+      {setupId(name)}
+    </span>
   )
 }
 
@@ -150,7 +207,7 @@ function DemoCard({ compact }: { compact?: boolean }) {
   const start = () => load.mutate(undefined, { onSuccess: (r) => navigate(`/projects/${r.project_id}`) })
   if (compact) {
     return (
-      <div className="flex h-full flex-col justify-between gap-4 rounded-lg border border-dashed border-steel-light p-5">
+      <div className="flex h-full flex-col justify-between gap-4 rounded-xl border border-dashed border-steel-light p-6">
         <div>
           <h2 className="text-steel">Try the example</h2>
           <p className="mt-1.5 text-sm text-steel">A project built on the Kubernetes docs, with 81 questions ready to review.</p>

@@ -39,6 +39,19 @@ class ProjectPatch(BaseModel):
     gate_config: GateConfig | None = None
 
 
+class VerdictSetup(BaseModel):
+    name: str
+    quality: float | None = None
+    recommended: bool = False
+
+
+class ProjectVerdict(BaseModel):
+    run_id: UUID
+    created_at: datetime
+    n_questions: int | None = None
+    setups: list[VerdictSetup]
+
+
 class ProjectOut(BaseModel):
     project_id: UUID
     name: str
@@ -49,6 +62,8 @@ class ProjectOut(BaseModel):
     n_test_sets: int = 0
     n_runs: int = 0
     last_run: dict[str, Any] | None = None
+    # The newest completed run's verdict, for the projects list: which setup it recommends and how each one scored.
+    verdict: ProjectVerdict | None = None
 
 
 class IndexOut(BaseModel):

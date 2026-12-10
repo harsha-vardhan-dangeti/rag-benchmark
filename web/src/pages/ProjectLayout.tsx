@@ -1,7 +1,7 @@
 import { Check, LoaderCircle } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router'
 import { useProject } from '@/api/hooks'
-import { ErrorNote, Loading } from '@/components/bits'
+import { ErrorNote, Loading, TargetMark } from '@/components/bits'
 import { Button } from '@/components/ui/button'
 import { useProjectProgress, type Step } from '@/lib/progress'
 import { cn } from '@/lib/utils'
@@ -23,6 +23,8 @@ export function ProjectLayout() {
   if (project.error) return <ErrorNote error={project.error} />
 
   const base = `/projects/${id}`
+  const verdict = project.data?.verdict
+  const rec = verdict?.setups.find((s) => s.recommended)
   const here = pathname.slice(base.length).split('/')[1] ?? ''
   const next = progress.current
   const showNext = !progress.loading && !progress.finished && next && here !== '' && next.tab !== here
@@ -30,8 +32,28 @@ export function ProjectLayout() {
   return (
     <div>
       <Link to="/projects" className="text-sm text-steel hover:text-ink">All projects</Link>
-      <h1 className="mt-1">{project.data?.name}</h1>
-      {project.data?.description && <p className="mt-1 max-w-3xl text-steel">{project.data.description}</p>}
+      <div className="mt-1.5 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <div className="min-w-0">
+          <h1>{project.data?.name}</h1>
+          {project.data?.description && <p className="mt-2 max-w-3xl text-steel">{project.data.description}</p>}
+        </div>
+        {rec && verdict && here !== '' && (
+          <Link
+            to={`${base}/runs/${verdict.run_id}`}
+            className="group flex items-center gap-3 rounded-lg bg-ink py-2 pl-2.5 pr-4 text-white hover:bg-ink-soft"
+            title="Open the scoreboard behind this recommendation"
+          >
+            <TargetMark size={28} />
+            <span className="leading-tight">
+              <span className="block text-xs text-white/60">Recommended setup</span>
+              <span className="display block text-[0.95rem]">
+                {rec.name.replace(/^[A-Z0-9]{1,2}:\s*/, '')}{' '}
+                <span className="num ml-1 rounded bg-marker px-1.5 text-[0.8rem] text-ink">{rec.quality?.toFixed(3)}</span>
+              </span>
+            </span>
+          </Link>
+        )}
+      </div>
       <nav className="mt-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-rule [scrollbar-width:none]" aria-label="Project sections">
         {TABS.map((t, i) => {
           const step = progress.steps.find((s) => s.key === t.step)

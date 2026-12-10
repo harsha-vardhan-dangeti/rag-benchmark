@@ -8,7 +8,7 @@ from app.config import get_settings
 from app.db import admin_tx, execute, one, rows, tenant_tx
 from app.keys import llm_for_org
 from app.presets import preset_setups
-from app.schemas import GateConfig, HistoryPoint, Me, ProjectIn, ProjectOut, ProjectPatch
+from app.schemas import GateConfig, HistoryPoint, Me, ProjectIn, ProjectOut, ProjectPatch, ProjectVerdict, VerdictSetup
 
 router = APIRouter(tags=["projects"])
 
@@ -31,10 +31,26 @@ def _project_out(conn, row) -> ProjectOut:
                (SELECT count(*) FROM runs WHERE project_id = :p) AS runs""", {"p": row["project_id"]})
     last = one(conn, "SELECT run_id, status, created_at, trigger FROM runs WHERE project_id = :p "
                      "ORDER BY created_at DESC LIMIT 1", {"p": row["project_id"]})
+    # Prefer a full comparison over a short pull-request check: it answers more questions.
+    done = one(conn, "SELECT run_id, created_at, summary FROM runs WHERE project_id = :p AND status = 'completed' "
+                     "AND summary IS NOT NULL ORDER BY (trigger = 'ci'), created_at DESC LIMIT 1", {"p": row["project_id"]})
     return ProjectOut(**{k: row[k] for k in ("project_id", "name", "description", "created_at")},
                       gate_config=GateConfig(**row["gate_config"]), n_document_sets=stats["ds"],
                       n_test_sets=stats["ts"], n_runs=stats["runs"],
-                      last_run={k: str(v) for k, v in last.items()} if last else None)
+                      last_run={k: str(v) for k, v in last.items()} if last else None,
+                      verdict=_verdict(done) if done else None)
+
+
+def _verdict(run) -> ProjectVerdict | None:
+    summary = run["summary"] or {}
+    setups = summary.get("setups") or []
+    if not setups:
+        return None
+    rec = summary.get("recommended_setup_id")
+    return ProjectVerdict(
+        run_id=run["run_id"], created_at=run["created_at"], n_questions=summary.get("n_questions"),
+        setups=[VerdictSetup(name=s.get("name", "?"), quality=s.get("quality"), recommended=s.get("setup_id") == rec)
+                for s in sorted(setups, key=lambda s: s.get("rank") or 99)])
 
 
 @router.get("/projects", response_model=list[ProjectOut])

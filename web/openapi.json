@@ -4351,6 +4351,16 @@
        }
       ],
       "title": "Last Run"
+     },
+     "verdict": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProjectVerdict"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -4402,6 +4412,45 @@
     },
     "type": "object",
     "title": "ProjectPatch"
+   },
+   "ProjectVerdict": {
+    "properties": {
+     "run_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Run Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "n_questions": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "N Questions"
+     },
+     "setups": {
+      "items": {
+       "$ref": "#/components/schemas/VerdictSetup"
+      },
+      "type": "array",
+      "title": "Setups"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "created_at",
+     "setups"
+    ],
+    "title": "ProjectVerdict"
    },
    "ResultsPage": {
     "properties": {
@@ -5619,6 +5668,35 @@
      "type"
     ],
     "title": "ValidationError"
+   },
+   "VerdictSetup": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "quality": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quality"
+     },
+     "recommended": {
+      "type": "boolean",
+      "title": "Recommended",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "title": "VerdictSetup"
    }
   }
  }

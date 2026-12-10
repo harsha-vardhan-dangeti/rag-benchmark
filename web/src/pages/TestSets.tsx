@@ -52,7 +52,7 @@ export function TestSets() {
           </thead>
           <tbody className="num divide-y divide-rule">
             {sets.data.map((t) => (
-              <tr key={t.test_set_id} className="hover:bg-panel">
+              <tr key={t.test_set_id} className="hover:bg-floor/50">
                 <td className="py-3">
                   <Link to={t.test_set_id} className="font-medium underline-offset-2 hover:underline">
                     {t.name} <span className="text-steel">v{t.version}</span>

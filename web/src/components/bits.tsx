@@ -51,7 +51,7 @@ export function Status({ value, className }: { value: string; className?: string
 }
 
 export function Panel({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
-  return <section id={id} className={cn('scroll-mt-6 rounded-lg bg-panel ring-1 ring-rule', className)}>{children}</section>
+  return <section id={id} className={cn('scroll-mt-6 rounded-xl bg-white ring-1 ring-rule shadow-[0_1px_2px_rgba(30,36,48,0.05)]', className)}>{children}</section>
 }
 
 export function ErrorNote({ error }: { error: unknown }) {

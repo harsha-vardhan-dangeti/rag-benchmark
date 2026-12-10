@@ -442,7 +442,7 @@ function ResultDetail({ r }: { r: RunResult }) {
                 </span>
                 {c.relevant && <span className="font-medium text-pass">Contains the evidence</span>}
               </span>
-              <span className="mt-1 line-clamp-5 block whitespace-pre-wrap">{c.text}</span>
+              <span className="doc mt-1.5 line-clamp-5 block whitespace-pre-wrap text-[0.95rem] leading-relaxed text-ink-soft">{c.text}</span>
             </li>
           ))}
         </ol>

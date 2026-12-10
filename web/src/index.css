@@ -1,9 +1,12 @@
 @import "tailwindcss";
 @import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/source-serif-4/opsz.css";
 
 /* Crash-test lab palette: graphite rig, cool test-floor grey, steel, one marker yellow. */
 @theme {
   --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Text quoted from people's documents is set in a serif, so it never reads as part of the interface. */
+  --font-serif: "Source Serif 4 Variable", ui-serif, Georgia, serif;
 
   --color-ink: #1e2430;
   --color-ink-soft: #3a4350;
@@ -11,7 +14,7 @@
   --color-steel-light: #9aa6b4;
   --color-rule: #d5dae0;
   --color-floor: #edeff2;
-  --color-panel: #f8f9fa;
+  --color-panel: #ffffff;
   --color-marker: #f2c230;
   --color-marker-deep: #c99a0a;
   --color-pass: #2f8f5b;
@@ -35,13 +38,15 @@
   /* Headings use the expanded width, like lettering stencilled on a test rig. */
   h1, h2, h3, .display {
     font-variation-settings: "wdth" 125;
-    font-weight: 650;
-    letter-spacing: -0.01em;
-    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.12;
   }
-  h1 { font-size: 1.75rem; }
-  h2 { font-size: 1.2rem; }
-  h3 { font-size: 1rem; }
+  h1 { font-size: 2.1rem; font-weight: 790; letter-spacing: -0.022em; line-height: 1.05; }
+  h2 { font-size: 1.25rem; }
+  h3 { font-size: 1rem; font-variation-settings: "wdth" 112; }
+  .doc { font-family: var(--font-serif); font-size: 1.02rem; line-height: 1.6; }
+  mark.evidence { background: var(--color-marker); color: var(--color-ink); border-radius: 3px; padding: 0 0.2em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .num { font-variant-numeric: tabular-nums; }
   :focus-visible {
     outline: 2px solid var(--color-ink);

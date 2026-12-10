@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useHistory, useMe, useProject, useRuns, useUpdateProject } from '@/api/hooks'
-import { ErrorNote, Loading, Panel, Status } from '@/components/bits'
+import { ErrorNote, Loading, Panel, Status, TargetMark } from '@/components/bits'
 import { Explain, Term } from '@/components/Term'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,6 +21,7 @@ export function Overview() {
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="space-y-8">
+        <Verdict projectId={id} />
         <Journey projectId={id} />
         <History projectId={id} />
       </div>
@@ -32,12 +33,102 @@ export function Overview() {
   )
 }
 
+/** The answer the project exists for, once there is one: which setup to ship, and how every setup scored. */
+function Verdict({ projectId }: { projectId: string }) {
+  const project = useProject(projectId)
+  const v = project.data?.verdict
+  const rec = v?.setups.find((s) => s.recommended)
+  if (!v || !rec) return null
+  const plain = (n: string) => n.replace(/^[A-Z0-9]{1,2}:\s*/, '')
+  const letter = (n: string) => /^([A-Z0-9]{1,2}):/.exec(n)?.[1] ?? n.charAt(0).toUpperCase()
+  return (
+    <section className="overflow-hidden rounded-xl bg-ink text-white" aria-label="Recommendation">
+      <div className="grid gap-6 p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:p-7">
+        <div>
+          <div className="flex items-center gap-3">
+            <TargetMark size={40} />
+            <p className="text-sm text-white/65">Ship this setup</p>
+          </div>
+          <p className="display mt-3 text-[1.9rem] leading-[1.05]">{plain(rec.name)}</p>
+          <p className="mt-2 text-sm text-white/70">
+            Best of {v.setups.length} setups on {v.n_questions ?? 'every'} questions, {when(String(v.created_at))}.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button asChild className="bg-marker text-ink hover:bg-marker/85">
+              <Link to={`/projects/${projectId}/runs/${v.run_id}`}>Open the scoreboard</Link>
+            </Button>
+            <Button asChild variant="ghost" className="text-white/80 ring-1 ring-white/25 hover:bg-white/10 hover:text-white">
+              <Link to={`/projects/${projectId}/runs?new=1`}>Run it again</Link>
+            </Button>
+          </div>
+        </div>
+        <div className="rounded-lg bg-white/[0.06] p-4">
+          <p className="flex justify-between text-xs text-white/60">
+            <span>Quality, out of 1</span>
+            <Explain k="quality" />
+          </p>
+          <ul className="mt-3 space-y-2.5">
+            {v.setups.map((s) => (
+              <li key={s.name} className="grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_3rem] items-center gap-3 text-sm sm:grid-cols-[1.5rem_minmax(0,9rem)_minmax(0,1fr)_3rem]">
+                <span className={cn('num grid size-6 place-items-center rounded-md text-xs font-bold', s.recommended ? 'bg-marker text-ink' : 'bg-white/10')}>
+                  {letter(s.name)}
+                </span>
+                <span className={cn('truncate', s.recommended ? 'font-medium' : 'text-white/75')}>{plain(s.name)}</span>
+                <span className="h-2 overflow-hidden rounded-full bg-white/10">
+                  <span
+                    className={cn('measure block h-full rounded-full', s.recommended ? 'bg-marker' : 'bg-steel')}
+                    style={{ width: `${Math.max(0, Math.min(1, s.quality ?? 0)) * 100}%` }}
+                  />
+                </span>
+                <span className={cn('num text-right', s.recommended ? 'font-semibold' : 'text-white/75')}>{s.quality?.toFixed(3) ?? 'n/a'}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 /** The guided path from documents to a decision: what's done, what's next and why it matters. */
 function Journey({ projectId }: { projectId: string }) {
   const { steps, current, doneCount, requiredCount, finished, loading } = useProjectProgress(projectId)
   const base = `/projects/${projectId}`
   const href = (to: string) => (to.startsWith('/') ? to : `${base}/${to}`)
   if (loading) return <Loading />
+  if (finished) {
+    // Every required step is done: the verdict above is the point now, so the steps shrink to a row of ticks.
+    const optional = steps.find((s) => s.optional && !s.done)
+    return (
+      <section>
+        <h2 className="text-base">Steps</h2>
+        <ol className="mt-3 grid gap-2 sm:grid-cols-2">
+          {steps.filter((s) => !s.optional).map((s, i) => (
+            <li key={s.key}>
+              <Link to={href(s.action.to)} className="flex h-full items-start gap-3 rounded-lg bg-white px-4 py-3 ring-1 ring-rule hover:ring-steel-light">
+                <StepNumber n={i + 1} done working={false} />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">{s.title}</span>
+                  <span className="line-clamp-2 text-xs text-steel">{s.status}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+        {optional && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg bg-white px-5 py-4 ring-1 ring-rule">
+            <span className="min-w-0 flex-1 text-sm">
+              <span className="font-medium">Optional next step: {optional.title.charAt(0).toLowerCase() + optional.title.slice(1)}.</span>{' '}
+              <span className="text-steel">{optional.why}</span>
+            </span>
+            <Button asChild size="sm" variant="secondary">
+              <Link to={href(optional.action.to)}>{optional.action.label}</Link>
+            </Button>
+          </div>
+        )}
+      </section>
+    )
+  }
   return (
     <section>
       <div className="flex flex-wrap items-end justify-between gap-3">

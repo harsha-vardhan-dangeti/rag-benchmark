@@ -1122,6 +1122,7 @@ export interface components {
             last_run?: {
                 [key: string]: unknown;
             } | null;
+            verdict?: components["schemas"]["ProjectVerdict"] | null;
         };
         /** ProjectPatch */
         ProjectPatch: {
@@ -1130,6 +1131,23 @@ export interface components {
             /** Description */
             description?: string | null;
             gate_config?: components["schemas"]["GateConfig"] | null;
+        };
+        /** ProjectVerdict */
+        ProjectVerdict: {
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** N Questions */
+            n_questions?: number | null;
+            /** Setups */
+            setups: components["schemas"]["VerdictSetup"][];
         };
         /** ResultsPage */
         ResultsPage: {
@@ -1582,6 +1600,18 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VerdictSetup */
+        VerdictSetup: {
+            /** Name */
+            name: string;
+            /** Quality */
+            quality?: number | null;
+            /**
+             * Recommended
+             * @default false
+             */
+            recommended: boolean;
         };
     };
     responses: never;

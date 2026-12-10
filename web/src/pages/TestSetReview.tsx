@@ -159,7 +159,7 @@ export function TestSetReview() {
                 role="tab"
                 aria-selected={filter === f.value}
                 onClick={() => setFilter(f.value)}
-                className="flex-1 cursor-pointer whitespace-nowrap rounded px-1.5 py-1 text-sm text-steel aria-selected:bg-panel aria-selected:font-medium aria-selected:text-ink aria-selected:shadow-sm"
+                className="flex-1 cursor-pointer whitespace-nowrap rounded px-1.5 py-1 text-sm text-steel aria-selected:bg-floor aria-selected:font-medium aria-selected:text-ink aria-selected:shadow-sm"
               >
                 {f.label}
                 <span className="num ml-1 text-steel">{f.value === 'all' ? total : counts[f.value] ?? 0}</span>
@@ -172,7 +172,7 @@ export function TestSetReview() {
                 <button
                   onClick={() => setSelected(c.test_case_id)}
                   aria-current={current?.test_case_id === c.test_case_id}
-                  className="flex w-full cursor-pointer items-start gap-2.5 rounded-md px-3 py-2 text-left text-sm hover:bg-panel aria-[current=true]:bg-panel aria-[current=true]:ring-1 aria-[current=true]:ring-ink"
+                  className="flex w-full cursor-pointer items-start gap-2.5 rounded-md px-3 py-2 text-left text-sm hover:bg-floor/60 aria-[current=true]:bg-panel aria-[current=true]:ring-1 aria-[current=true]:ring-ink"
                 >
                   <span className="num w-6 shrink-0 text-steel">{c.position + 1}</span>
                   <span className={cn('line-clamp-2 flex-1', c.review_status === 'deleted' && 'text-steel line-through')}>{c.question}</span>
@@ -299,7 +299,7 @@ function CaseEditor({
             </a>
           )}
         </div>
-        <div className="mt-4 max-h-[60vh] overflow-y-auto whitespace-pre-wrap rounded-md bg-white p-4 text-sm leading-relaxed ring-1 ring-rule">
+        <div className="doc mt-4 max-h-[60vh] overflow-y-auto whitespace-pre-wrap rounded-lg bg-floor/60 p-5 text-ink-soft">
           {c.source_excerpt ? highlight(c.source_excerpt, ev || c.evidence) : <span className="text-steel">No excerpt available.</span>}
         </div>
       </Panel>
@@ -321,7 +321,7 @@ function highlight(text: string, evidence: string | null | undefined): ReactNode
   return (
     <>
       {text.slice(0, span[0])}
-      <mark className="rounded-sm bg-marker/45 px-0.5 text-ink">{text.slice(span[0], span[1])}</mark>
+      <mark className="evidence">{text.slice(span[0], span[1])}</mark>
       {text.slice(span[1])}
     </>
   )

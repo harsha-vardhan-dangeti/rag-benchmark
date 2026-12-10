@@ -67,7 +67,7 @@ function RunRow({ r }: { r: Run }) {
   const rec = summary?.setups?.find((s) => s.setup_id === summary.recommended_setup_id)
   const progress = r.jobs_total ? Math.round((r.jobs_done / r.jobs_total) * 100) : 0
   return (
-    <tr className="hover:bg-panel">
+    <tr className="hover:bg-floor/50">
       <td className="py-3">
         <Link to={r.run_id} className="font-medium underline-offset-2 hover:underline">{when(r.created_at)}</Link>
         {r.status === 'completed' && <Link to={r.run_id} className="ml-2 text-steel underline-offset-2 hover:text-ink hover:underline">Scoreboard</Link>}
