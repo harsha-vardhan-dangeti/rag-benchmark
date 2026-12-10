@@ -1,0 +1,10 @@
+backend
+data
+.data
+.claude
+.github
+site
+web/node_modules
+web/dist
+.env
+.env.*

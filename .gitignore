@@ -23,3 +23,7 @@ web/dist/
 .idea/
 .vscode/
 .claude/settings.local.json
+
+# Vercel: the built site and the CLI's project link
+site/
+.vercel

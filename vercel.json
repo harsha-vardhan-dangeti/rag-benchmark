@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm --prefix web ci",
+  "buildCommand": "sh scripts/build-site.sh",
+  "outputDirectory": "site",
+  "rewrites": [
+    { "source": "/projects", "destination": "/app.html" },
+    { "source": "/projects/:path*", "destination": "/app.html" },
+    { "source": "/settings", "destination": "/app.html" },
+    { "source": "/login", "destination": "/app.html" }
+  ]
+}

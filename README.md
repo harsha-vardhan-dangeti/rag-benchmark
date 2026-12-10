@@ -253,6 +253,14 @@ Configuration lives in `.env` (see [`.env.example`](.env.example)) and `web/.env
 (see [`web/.env.example`](web/.env.example)). Outside dev mode the API refuses to start without a real
 `APP_SECRET`, because it encrypts the OpenAI keys teams bring.
 
+### Hosting the site on Vercel
+
+`vercel.json` builds a static site with [`scripts/build-site.sh`](scripts/build-site.sh): the landing page at `/`
+and the web app at `/projects`. Only the website is hosted. The app calls the API at `VITE_API_URL`
+(`http://localhost:8100` by default), so add the site's address to `CORS_ORIGINS` in `.env` and keep the API
+running. To make it work for other people, host the API, worker, Postgres with pgvector and Redis somewhere public
+and set `VITE_API_URL` in the Vercel project's settings.
+
 ## Credits
 
 Demo documents: the [Kubernetes documentation](https://github.com/kubernetes/website), © The Kubernetes
