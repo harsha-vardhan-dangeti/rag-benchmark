@@ -1,21 +1,28 @@
 import { Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useApiTokens, useMe, useProjects, useSettings, useSettingsActions, useTokenActions } from '@/api/hooks'
+import { useLocation } from 'react-router'
 import { API_URL } from '@/api/client'
 import { ErrorNote, Loading, Panel } from '@/components/bits'
+import { Explain, Term } from '@/components/Term'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Select } from '@/components/ui/input'
 import { int, modelName, usd, when } from '@/lib/format'
 
 export function SettingsPage() {
   const settings = useSettings()
+  const { hash } = useLocation()
+  // Links such as "Set up the GitHub check" land on their section.
+  useEffect(() => {
+    if (settings.data && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' })
+  }, [settings.data, hash])
   if (settings.isLoading) return <Loading />
   if (settings.error) return <ErrorNote error={settings.error} />
   return (
     <div className="space-y-8">
       <div>
         <h1>Settings</h1>
-        <p className="mt-1 text-steel">For everyone in {settings.data?.org_name}.</p>
+        <p className="mt-1 text-steel">These apply to everyone in {settings.data?.org_name}. You can use the app without changing any of them.</p>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <OpenAIKey />
@@ -35,8 +42,9 @@ function OpenAIKey() {
     <Panel className="p-5">
       <h3>OpenAI key</h3>
       <p className="mt-1 text-sm text-steel">
-        Used to draft test sets, write answers with OpenAI models and grade them. It is encrypted before it is stored and never
-        shown again.
+        Optional. Without one, the app runs in <Term k="offline">offline mode</Term> for free. With one, it can also draft
+        questions for you, write answers with OpenAI models and grade them. Your key is encrypted before it's stored and never
+        shown again. Get one at platform.openai.com.
       </p>
       <div className="mt-4 text-sm">
         {s.openai_key_hint ? (
@@ -47,7 +55,7 @@ function OpenAIKey() {
         ) : s.server_openai_key ? (
           <p>This server has its own key. A team key, if you add one, is used instead.</p>
         ) : (
-          <p className="text-wait">No key. Runs use the local embedding model and extractive answers, and answers are not graded.</p>
+          <p className="text-wait">No key yet: you're in offline mode. Runs score search only; written answers aren't graded.</p>
         )}
       </div>
       <form
@@ -143,11 +151,12 @@ jobs:
           api-token: \${{ secrets.RAG_BENCHMARK_TOKEN }}`
 
   return (
-    <Panel className="p-5">
-      <h3>CI tokens</h3>
+    <Panel className="p-5" id="ci">
+      <h3 className="flex items-center gap-1.5">GitHub check <Explain k="ci_gate" /></h3>
       <p className="mt-1 max-w-3xl text-sm text-steel">
-        A token lets the GitHub Action start runs for one project and check them against the gate. Store it as the repository
-        secret <code>RAG_BENCHMARK_TOKEN</code>.
+        Optional, for teams. It reruns a short exam on every pull request and blocks the merge if quality drops below your{' '}
+        <Term k="baseline">baseline</Term>. To set it up: create a token below, save it in your GitHub repository as the secret{' '}
+        <code>RAG_BENCHMARK_TOKEN</code>, then add the workflow file shown.
       </p>
       <form
         className="mt-4 flex flex-wrap items-end gap-2"

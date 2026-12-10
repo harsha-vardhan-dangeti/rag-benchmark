@@ -97,6 +97,11 @@ class GithubSource(BaseModel):
     max_files: int = Field(300, ge=1, le=2000)
 
 
+class DemoOut(BaseModel):
+    project_id: UUID
+    created: bool
+
+
 class Accepted(BaseModel):
     job_id: UUID
     id: UUID = Field(description="The id of the object being built (document set, test set or run).")

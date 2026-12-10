@@ -1,5 +1,5 @@
-import { AlertTriangle, LoaderCircle } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { AlertTriangle, Lightbulb, LoaderCircle, X } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 /** The crash-test target: the mark on the logo and on the setup a run recommends. */
@@ -36,6 +36,8 @@ const LABELS: Record<string, string> = {
   pending: 'Needs review',
   draft: 'In review',
   drafting: 'Drafting',
+  queued: 'Waiting to start',
+  no_documents: 'Needs documents',
 }
 
 export function Status({ value, className }: { value: string; className?: string }) {
@@ -48,8 +50,8 @@ export function Status({ value, className }: { value: string; className?: string
   )
 }
 
-export function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn('rounded-lg bg-panel ring-1 ring-rule', className)}>{children}</section>
+export function Panel({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
+  return <section id={id} className={cn('scroll-mt-6 rounded-lg bg-panel ring-1 ring-rule', className)}>{children}</section>
 }
 
 export function ErrorNote({ error }: { error: unknown }) {
@@ -90,5 +92,32 @@ export function ScoreBar({ value, best, animate }: { value: number | null | unde
         style={{ width: `${pct}%` }}
       />
     </div>
+  )
+}
+
+/** A short how-to shown the first time someone reaches a screen. Dismissed for good with the close button. */
+export function Guide({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  const key = `rbk:guide:${id}`
+  const [hidden, setHidden] = useState(() => localStorage.getItem(key) === 'hidden')
+  if (hidden) return null
+  return (
+    <aside className="relative flex gap-3.5 rounded-lg bg-white px-5 py-4 ring-1 ring-rule" aria-label={title}>
+      <Lightbulb size={20} className="mt-0.5 shrink-0 text-steel" />
+      <div className="min-w-0 flex-1 pr-6 text-sm">
+        <h3 className="text-[0.95rem]">{title}</h3>
+        <div className="mt-1.5 text-steel">{children}</div>
+      </div>
+      <button
+        className="absolute right-3 top-3 cursor-pointer rounded p-1 text-steel hover:text-ink"
+        aria-label="Got it, hide this"
+        title="Got it, hide this"
+        onClick={() => {
+          localStorage.setItem(key, 'hidden')
+          setHidden(true)
+        }}
+      >
+        <X size={16} />
+      </button>
+    </aside>
   )
 }

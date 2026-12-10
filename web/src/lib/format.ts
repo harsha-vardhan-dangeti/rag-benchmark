@@ -53,3 +53,16 @@ export function describeSetup(cfg: Record<string, unknown>) {
 }
 
 export const modelName = (m: unknown) => String(m ?? '').replace(/^(openai|local|flashrank):/, '')
+
+/** A setup described as a sentence anyone can follow. */
+export function plainSetup(cfg: Record<string, unknown>) {
+  const words = Math.round((Number(cfg.chunk_size) * 0.75) / 10) * 10
+  const search =
+    cfg.search_mode === 'hybrid'
+      ? 'searches by meaning and by exact words together'
+      : cfg.search_mode === 'keyword'
+        ? 'searches by exact words'
+        : 'searches by meaning'
+  const rerank = cfg.reranker ? `, has a second model re-sort the best ${cfg.rerank_candidates}` : ''
+  return `Splits documents into passages of about ${words} words, ${search}${rerank}, then reads the top ${cfg.top_k} before answering.`
+}

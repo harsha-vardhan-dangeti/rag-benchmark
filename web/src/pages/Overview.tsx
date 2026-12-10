@@ -1,113 +1,149 @@
-import { Check } from 'lucide-react'
+import { Check, CircleHelp, LoaderCircle } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { useBaselines, useDocumentSets, useHistory, useProject, useRuns, useSetups, useTestSets, useUpdateProject } from '@/api/hooks'
-import { ErrorNote, Panel, Status } from '@/components/bits'
+import { useHistory, useMe, useProject, useRuns, useUpdateProject } from '@/api/hooks'
+import { ErrorNote, Loading, Panel, Status } from '@/components/bits'
+import { Explain, Term } from '@/components/Term'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { METRIC_LABELS, when } from '@/lib/format'
+import type { TermKey } from '@/lib/glossary'
+import { useProjectProgress } from '@/lib/progress'
 import { cn } from '@/lib/utils'
 
 const SERIES = ['#1E2430', '#5B6B7E', '#C99A0A', '#2F8F5B', '#C2412D', '#7A5BA6']
 
 export function Overview() {
   const { id = '' } = useParams()
-  const docs = useDocumentSets(id)
-  const testSets = useTestSets(id)
-  const setups = useSetups(id)
   const runs = useRuns(id)
-  const baselines = useBaselines(id)
-
-  const readyDocs = docs.data?.filter((d) => d.status === 'ready').length ?? 0
-  const frozen = testSets.data?.find((t) => t.status === 'frozen')
-  const inReview = testSets.data?.find((t) => t.status === 'draft')
-  const lastDone = runs.data?.find((r) => r.status === 'completed')
-  const lastSummary = lastDone?.summary as { recommended_setup_id?: string; setups?: { setup_id: string; name: string }[] } | null | undefined
-  const recommended = lastSummary?.setups?.find((s) => s.setup_id === lastSummary.recommended_setup_id)
-  const ciRuns = runs.data?.filter((r) => r.trigger === 'ci').length ?? 0
-
-  const steps = [
-    {
-      title: 'Connect documents',
-      done: readyDocs > 0,
-      text: readyDocs ? `${readyDocs} document set${readyDocs > 1 ? 's' : ''} indexed.` : 'Upload files or link a GitHub folder.',
-      to: 'documents',
-    },
-    {
-      title: 'Review the test set',
-      done: !!frozen,
-      text: [
-        frozen && `${frozen.name} v${frozen.version} is frozen with ${frozen.counts?.approved} approved questions.`,
-        inReview && `v${inReview.version} has ${inReview.counts?.pending ?? 0} questions still to review.`,
-        !frozen && !inReview && 'Draft questions with an LLM or import them, then approve each one.',
-      ]
-        .filter(Boolean)
-        .join(' '),
-      to: inReview ? `test-sets/${inReview.test_set_id}` : frozen ? `test-sets/${frozen.test_set_id}` : 'test-sets',
-    },
-    {
-      title: 'Pick setups to compare',
-      done: !!setups.data?.length && setups.data.every((s) => s.index_ready),
-      text: setups.data?.length
-        ? `${setups.data.length} setups${setups.data.every((s) => s.index_ready) ? ', all indexed.' : ', some still indexing.'}`
-        : 'Add at least one setup.',
-      to: 'setups',
-    },
-    {
-      title: 'Read the scoreboard',
-      done: !!lastDone,
-      text: recommended ? `Last run recommends ${recommended.name}.` : 'Run the exam over every setup.',
-      to: lastDone ? `runs/${lastDone.run_id}` : 'runs',
-    },
-    {
-      title: 'Turn on the CI gate',
-      done: !!baselines.data?.length && ciRuns > 0,
-      text: baselines.data?.length
-        ? ciRuns
-          ? `Baseline set; ${ciRuns} CI run${ciRuns > 1 ? 's' : ''} so far.`
-          : 'Baseline set. Add the GitHub Action with a project API token.'
-        : 'Mark a reviewed run as the baseline, then add the GitHub Action.',
-      to: baselines.data?.length ? '/settings' : lastDone ? `runs/${lastDone.run_id}` : 'runs',
-    },
-  ]
-
+  const hasResults = !!runs.data?.some((r) => r.status === 'completed')
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="space-y-8">
-        <section>
-          <h2>From documents to a decision</h2>
-          <ol className="mt-4 space-y-2">
-            {steps.map((s, i) => (
-              <li key={s.title}>
-                <Link
-                  to={s.to}
-                  className="flex items-start gap-4 rounded-lg bg-panel px-4 py-3.5 ring-1 ring-rule hover:ring-steel-light"
-                >
-                  <span
-                    className={cn(
-                      'num mt-0.5 grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold',
-                      s.done ? 'bg-pass text-white' : 'bg-floor text-steel ring-1 ring-rule',
-                    )}
-                  >
-                    {s.done ? <Check size={15} /> : i + 1}
-                  </span>
-                  <span>
-                    <span className="block font-medium">{s.title}</span>
-                    <span className="block text-sm text-steel">{s.text}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <Journey projectId={id} />
         <History projectId={id} />
       </div>
       <aside className="space-y-6">
         <RecentRuns projectId={id} />
-        <GateSettings projectId={id} />
+        {hasResults ? <GateSettings projectId={id} /> : <GoodToKnow />}
       </aside>
     </div>
+  )
+}
+
+/** The guided path from documents to a decision: what's done, what's next and why it matters. */
+function Journey({ projectId }: { projectId: string }) {
+  const { steps, current, doneCount, requiredCount, finished, loading } = useProjectProgress(projectId)
+  const base = `/projects/${projectId}`
+  const href = (to: string) => (to.startsWith('/') ? to : `${base}/${to}`)
+  if (loading) return <Loading />
+  return (
+    <section>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2>{finished ? 'You have your answer' : 'From documents to a decision'}</h2>
+          <p className="mt-1 text-sm text-steel">
+            {finished
+              ? 'Every step is done. Rerun whenever your documents or setups change.'
+              : 'Four steps. Each one unlocks the next; we tell you what to do at every point.'}
+          </p>
+        </div>
+        <p className="num text-sm text-steel" aria-live="polite">
+          {doneCount} of {requiredCount} done
+        </p>
+      </div>
+      <div className="mt-3 flex gap-1" aria-hidden>
+        {steps.filter((s) => !s.optional).map((s) => (
+          <span key={s.key} className={cn('h-1.5 flex-1 rounded-full', s.done ? 'bg-pass' : s.key === current?.key ? 'bg-ink' : 'bg-rule')} />
+        ))}
+      </div>
+      <ol className="mt-5 space-y-2">
+        {steps.map((s, i) => {
+          const isCurrent = s.key === current?.key
+          return (
+            <li key={s.key}>
+              {isCurrent ? (
+                <div className="rounded-lg bg-panel p-5 ring-2 ring-ink">
+                  <div className="flex items-start gap-4">
+                    <StepNumber n={i + 1} done={false} working={s.working} current />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-lg">
+                        {s.title}
+                        {s.optional && <span className="ml-2 text-sm font-normal text-steel">optional</span>}
+                      </h3>
+                      <p className="mt-1">{s.status}</p>
+                      <p className="mt-2 text-sm text-steel">{s.why}</p>
+                      <Button asChild className="mt-4">
+                        <Link to={href(s.action.to)}>{s.action.label}</Link>
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <Link
+                  to={href(s.action.to)}
+                  className={cn(
+                    'flex items-start gap-4 rounded-lg px-5 py-3.5 ring-1 ring-rule hover:ring-steel-light',
+                    s.done || s.working ? 'bg-panel' : 'bg-transparent',
+                  )}
+                >
+                  <StepNumber n={i + 1} done={s.done} working={s.working} />
+                  <span className="min-w-0 flex-1">
+                    <span className={cn('block font-medium', !s.done && !s.working && 'text-ink-soft')}>
+                      {s.title}
+                      {s.optional && <span className="ml-2 text-sm font-normal text-steel">optional</span>}
+                    </span>
+                    <span className="block text-sm text-steel">{s.status}</span>
+                  </span>
+                  <span className="hidden shrink-0 self-center text-sm text-steel sm:block">{s.action.label}</span>
+                </Link>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
+function StepNumber({ n, done, working, current }: { n: number; done: boolean; working: boolean; current?: boolean }) {
+  return (
+    <span
+      className={cn(
+        'num mt-0.5 grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold',
+        done ? 'bg-pass text-white' : current ? 'bg-ink text-white' : 'bg-floor text-steel ring-1 ring-rule',
+      )}
+    >
+      {done ? <Check size={15} strokeWidth={3} /> : working ? <LoaderCircle size={15} className="animate-spin" /> : n}
+    </span>
+  )
+}
+
+function GoodToKnow() {
+  const me = useMe()
+  return (
+    <Panel className="p-5">
+      <h3>Good to know</h3>
+      <ul className="mt-3 space-y-3 text-sm text-steel">
+        <li>
+          <span className="block font-medium text-ink">Slow steps run in the background.</span>
+          Indexing, drafting and runs keep going if you leave the page. Come back to this overview any time.
+        </li>
+        {me.data?.offline_mode && (
+          <li>
+            <span className="block font-medium text-ink">It's free as it is.</span>
+            In <Term k="offline">offline mode</Term> nothing leaves this computer. Add an OpenAI key in{' '}
+            <Link className="text-ink underline" to="/settings">Settings</Link> to grade written answers too.
+          </li>
+        )}
+        <li>
+          <span className="block font-medium text-ink">Unsure what a word means?</span>
+          Click any underlined word or <CircleHelp size={13} className="inline align-[-2px]" /> icon, or open Help at the top of
+          the page.
+        </li>
+      </ul>
+    </Panel>
   )
 }
 
@@ -129,7 +165,7 @@ function History({ projectId }: { projectId: string }) {
   return (
     <section>
       <h2>Quality over time</h2>
-      <p className="mt-1 text-sm text-steel">Each point is one finished run. A drop here is what the CI gate blocks.</p>
+      <p className="mt-1 text-sm text-steel">Each point is one finished run; higher is better. A drop here is what the GitHub check blocks.</p>
       <Panel className="mt-4 p-4">
         <div className="h-64">
           <ResponsiveContainer>
@@ -189,10 +225,10 @@ function GateSettings({ projectId }: { projectId: string }) {
 
   return (
     <Panel className="p-4">
-      <h3>CI gate rules</h3>
+      <h3 className="flex items-center gap-1.5">GitHub check rules <Explain k="ci_gate" /></h3>
       <p className="mt-1 text-sm text-steel">
-        A pull request passes when every metric is at or above its floor, and no metric falls more than the allowed drop below
-        the baseline.
+        A pull request passes when every score is at or above its floor, and none falls more than the allowed drop below the
+        baseline. Leave a floor empty to skip it.
       </p>
       <form
         className="mt-4 space-y-3"
@@ -205,8 +241,8 @@ function GateSettings({ projectId }: { projectId: string }) {
       >
         <div className="grid grid-cols-[1fr_88px] items-center gap-x-3 gap-y-2 text-sm">
           {Object.entries(METRIC_LABELS).map(([m, label]) => (
-            <label key={m} className="contents">
-              <span className="text-ink-soft">{label} floor</span>
+            <div key={m} className="contents">
+              <span className="flex items-center gap-1.5 text-ink-soft">{label} floor <Explain k={m as TermKey} /></span>
               <Input
                 type="number"
                 step="0.01"
@@ -215,18 +251,19 @@ function GateSettings({ projectId }: { projectId: string }) {
                 placeholder="none"
                 className="num h-8"
                 value={floors[m] ?? ''}
+                aria-label={`${label} floor`}
                 onChange={(e) => setFloors({ ...floors, [m]: e.target.value })}
               />
-            </label>
+            </div>
           ))}
-          <label className="contents">
-            <span className="text-ink-soft">Allowed drop vs baseline</span>
-            <Input type="number" step="0.01" min="0" max="1" className="num h-8" value={maxDrop} onChange={(e) => setMaxDrop(e.target.value)} />
-          </label>
-          <label className="contents">
-            <span className="text-ink-soft">Questions per CI run</span>
-            <Input type="number" min="1" className="num h-8" value={subset} onChange={(e) => setSubset(e.target.value)} />
-          </label>
+          <div className="contents">
+            <span className="flex items-center gap-1.5 text-ink-soft">Allowed drop vs baseline <Explain k="max_drop" /></span>
+            <Input type="number" step="0.01" min="0" max="1" className="num h-8" aria-label="Allowed drop vs baseline" value={maxDrop} onChange={(e) => setMaxDrop(e.target.value)} />
+          </div>
+          <div className="contents">
+            <span className="flex items-center gap-1.5 text-ink-soft">Questions per check <Explain k="ci_subset" /></span>
+            <Input type="number" min="1" className="num h-8" aria-label="Questions per check" value={subset} onChange={(e) => setSubset(e.target.value)} />
+          </div>
         </div>
         <ErrorNote error={update.error} />
         <div className="flex items-center justify-end gap-3">

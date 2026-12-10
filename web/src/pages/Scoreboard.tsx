@@ -3,10 +3,12 @@ import { Fragment, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { isFinal, useGate, useResults, useRun, useSetBaseline } from '@/api/hooks'
 import type { RunResult } from '@/api/client'
-import { ErrorNote, Loading, Panel, ScoreBar, Status, TargetMark } from '@/components/bits'
+import { ErrorNote, Guide, Loading, Panel, ScoreBar, Status, TargetMark } from '@/components/bits'
+import { Explain, Term } from '@/components/Term'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/input'
-import { inr, int, METRIC_LABELS, METRIC_ORDER, METRIC_QUESTIONS, modelName, ms, score, usd, when } from '@/lib/format'
+import { inr, int, METRIC_LABELS, METRIC_ORDER, modelName, ms, score, usd, when } from '@/lib/format'
+import type { TermKey } from '@/lib/glossary'
 import { cn } from '@/lib/utils'
 
 type Metric = { mean: number; n: number; missing: number }
@@ -67,21 +69,24 @@ export function Scoreboard() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Link to={`/projects/${id}/runs`} className="text-sm text-steel hover:text-ink">Runs</Link>
+          <Link to={`/projects/${id}/runs`} className="text-sm text-steel hover:text-ink">Runs and results</Link>
           <h2 className="mt-1 flex flex-wrap items-center gap-3">
             Scoreboard <Status value={r.status} />
             {r.is_baseline && <span className="rounded bg-ink px-2 py-0.5 text-xs font-medium text-white">Baseline</span>}
           </h2>
           <p className="num mt-1 text-sm text-steel">
             {r.test_set_name} v{r.test_set_version}, {summary?.n_questions ?? r.subset ?? 'all'} questions. Started {when(r.created_at)}
-            {r.trigger === 'ci' ? ` by CI${r.git_sha ? ` at ${r.git_sha.slice(0, 7)}` : ''}` : r.trigger === 'cli' ? ' from the command line' : ''}.
+            {r.trigger === 'ci' ? ` by the GitHub check${r.git_sha ? ` at ${r.git_sha.slice(0, 7)}` : ''}` : r.trigger === 'cli' ? ' from the command line' : ''}.
             {' '}{int(r.tokens_used)} tokens, {usd(r.cost_usd)}.
           </p>
         </div>
         {r.status === 'completed' && !r.is_baseline && (
-          <Button variant="secondary" disabled={setBaseline.isPending} onClick={() => setBaseline.mutate(runId)}>
-            Set as baseline
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" disabled={setBaseline.isPending} onClick={() => setBaseline.mutate(runId)}>
+              Set as baseline
+            </Button>
+            <Explain k="baseline" />
+          </div>
         )}
       </div>
       <ErrorNote error={setBaseline.error ?? r.error} />
@@ -89,7 +94,8 @@ export function Scoreboard() {
       {!final && (
         <Panel className="p-5">
           <p className="text-sm">
-            Answering and grading questions. {r.jobs_done} of {r.jobs_total} batches done.
+            Answering and grading questions: {r.jobs_done} of {r.jobs_total} batches done. The scoreboard appears here when it
+            finishes. You can leave this page; the run keeps going.
           </p>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-rule">
             <div className="h-full rounded-full bg-steel transition-[width] duration-700" style={{ width: `${Math.max(3, progress * 100)}%` }} />
@@ -97,6 +103,13 @@ export function Scoreboard() {
         </Panel>
       )}
 
+      {summary && (
+        <Guide id="scoreboard" title="How to read the scoreboard">
+          The dark band names the setup to ship and why. In the table, every score runs from 0 to 1, and higher is better;
+          the best in each column is in bold. Click the ? beside a column to see what it measures. Below, compare it with the other
+          setups, then open single answers to see exactly what search found.
+        </Guide>
+      )}
       {summary && <Board summary={summary} questions={questions} />}
 
       {gate.data && <GatePanel gate={gate.data} />}
@@ -123,7 +136,7 @@ function Board({ summary, questions }: { summary: Summary; questions: Record<str
           </div>
           <dl className="num grid grid-cols-3 gap-6 text-right">
             <div><dt className="text-xs text-steel-light">Quality</dt><dd className="text-2xl font-semibold text-marker">{score(rec.quality)}</dd></div>
-            <div><dt className="text-xs text-steel-light">p95 latency</dt><dd className="text-2xl font-semibold">{ms(rec.latency_p95_ms)}</dd></div>
+            <div><dt className="text-xs text-steel-light">Slow-case time</dt><dd className="text-2xl font-semibold">{ms(rec.latency_p95_ms)}</dd></div>
             <div><dt className="text-xs text-steel-light">Per question</dt><dd className="text-2xl font-semibold">{inr(rec.cost_per_question_inr)}</dd></div>
           </dl>
         </div>
@@ -135,15 +148,15 @@ function Board({ summary, questions }: { summary: Summary; questions: Record<str
               <tr className="border-b border-rule">
                 <th className="w-16 py-3 pl-6 font-normal">Rank</th>
                 <th className="font-normal">Setup</th>
-                <th className="w-56 font-normal" title={judged ? 'Mean of the four RAGAS metrics' : 'Mean of hit rate and MRR'}>Quality</th>
+                <th className="w-56 font-normal"><span className="inline-flex items-center gap-1.5">Quality <Explain k="quality" /></span></th>
                 {shown.map((m) => (
-                  <th key={m} className="px-2 text-right font-normal" title={METRIC_QUESTIONS[m]}>
-                    {METRIC_LABELS[m]}
+                  <th key={m} className="px-2 text-right font-normal">
+                    <span className="inline-flex items-center gap-1.5">{METRIC_LABELS[m]} <Explain k={m as TermKey} /></span>
                   </th>
                 ))}
-                <th className="px-2 text-right font-normal">p50</th>
-                <th className="px-2 text-right font-normal">p95</th>
-                <th className="pr-6 pl-2 text-right font-normal">Cost per question</th>
+                <th className="px-2 text-right font-normal">Typical time</th>
+                <th className="px-2 text-right font-normal"><span className="inline-flex items-center gap-1.5">Slow case <Explain k="latency" /></span></th>
+                <th className="pr-6 pl-2 text-right font-normal"><span className="inline-flex items-center gap-1.5">Cost per question <Explain k="cost" /></span></th>
               </tr>
             </thead>
             <tbody>
@@ -193,7 +206,7 @@ function Board({ summary, questions }: { summary: Summary; questions: Record<str
         <p className="border-t border-rule px-6 py-3 text-xs text-steel">
           {judged
             ? `Quality is the mean of context recall, context precision, faithfulness and answer relevancy, graded by ${modelName(summary.judge_model) || 'the judge model'}.`
-            : 'Quality is the mean of hit rate and MRR: whether search found the passage that answers each question, and how near the top. Answers were not graded because no judge model is set up; add an OpenAI key in Settings to grade them.'}{' '}
+            : 'Quality is the mean of hit rate and MRR: whether search found the passage that answers each question, and how near the top. Written answers were not graded because you are in offline mode; add an OpenAI key in Settings to grade them.'}{' '}
           Cost covers embedding the question and writing the answer, not grading.
         </p>
       </div>
@@ -270,13 +283,17 @@ function GatePanel({ gate }: { gate: { passed: boolean; reasons: string[]; check
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2">
           {gate.passed ? <CircleCheck className="text-pass" size={20} /> : <CircleX className="text-fail" size={20} />}
-          {gate.passed ? 'This run would pass the CI gate' : 'This run would fail the CI gate'}
+          {gate.passed ? 'This run would pass the GitHub check' : 'This run would fail the GitHub check'}
+          <Explain k="ci_gate" />
         </h3>
         <button className="cursor-pointer text-sm text-steel hover:text-ink" onClick={() => setAll(!all)}>
           {all ? 'Show failures only' : `Show all ${checks.filter((c) => c.metric).length} checks`}
         </button>
       </div>
-      {checks.some((c) => c.note) && <p className="mt-1 text-sm text-steel">Some setups have no baseline yet, so only the floors were checked for them.</p>}
+      <p className="mt-1 text-sm text-steel">
+        What would happen if a pull request produced these scores, under the rules on the project overview.
+        {checks.some((c) => c.note) && ' Some setups have no baseline yet, so only their floors were checked.'}
+      </p>
       {!!gate.reasons.length && (
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-fail">
           {gate.reasons.map((r) => <li key={r}>{r}</li>)}
@@ -320,7 +337,10 @@ function Drilldown({ runId, names, basis }: { runId: string; names: Record<strin
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2>Every answer</h2>
-          <p className="mt-1 text-sm text-steel">Open a row to see the passages search returned and how each was scored.</p>
+          <p className="mt-1 text-sm text-steel">
+            Every question, as each setup answered it. Open a row to see the answer, the <Term k="evidence">evidence</Term>, and
+            the passages search found. Start with the worst to learn where a setup goes wrong.
+          </p>
         </div>
         <div className="flex gap-2">
           <Select aria-label="Setup" className="w-48" value={setup} onChange={(e) => { setSetup(e.target.value); setPage(0) }}>
@@ -394,7 +414,7 @@ function ResultDetail({ r }: { r: RunResult }) {
           <p className="mt-1 whitespace-pre-wrap">{r.answer ?? <span className="text-steel">No answer.</span>}</p>
         </div>
         <div>
-          <h4 className="text-sm font-medium">Reference answer</h4>
+          <h4 className="text-sm font-medium">Correct answer</h4>
           <p className="mt-1 text-steel">{r.reference_answer}</p>
         </div>
         {r.evidence && (

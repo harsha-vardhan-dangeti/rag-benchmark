@@ -11,21 +11,16 @@ trusting the numbers: until a person approves the questions, they are an LLM's d
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 import time
-from pathlib import Path
 
 os.environ.setdefault("INLINE_JOBS", "true")
 
-from app.config import REPO_ROOT, get_settings  # noqa: E402
-from app.db import execute, one, rows, tenant_tx  # noqa: E402
+from app.config import get_settings  # noqa: E402
+from app.db import one, rows, tenant_tx  # noqa: E402
+from app.demo import find_project, load_demo  # noqa: E402
 from app.migrate import migrate  # noqa: E402
-
-DOCS = REPO_ROOT / "data" / "k8s-docs"
-TESTSET = REPO_ROOT / "data" / "k8s_testset.json"
-PROJECT = "Kubernetes docs (demo)"
 
 
 def principal():
@@ -36,64 +31,24 @@ def principal():
     return Principal(org_id=org_id, user_id=s.dev_user_id, email=s.dev_user_email, role=role)
 
 
-def k8s_url(rel: str) -> str:
-    path = rel.removeprefix("concepts/").removesuffix(".md").removesuffix("_index").rstrip("/")
-    return f"https://kubernetes.io/docs/concepts/{path}/".replace("//", "/").replace("https:/", "https://")
-
-
 def seed(approve_all: bool, freeze: bool) -> None:
-    from app.api.documents import store_files
-    from app.api.projects import create_project
-    from app.api.test_sets import approve_all as approve, freeze as do_freeze, import_test_set
-    from app.schemas import ProjectIn, TestSetImport
-    from app.workers.ingest import ingest_document_set
+    from app.api.test_sets import approve_all as approve, freeze as do_freeze
 
     migrate(verbose=False)
     p = principal()
-    with tenant_tx(p.org_id) as conn:
-        proj = one(conn, "SELECT project_id FROM projects WHERE name = :n", {"n": PROJECT})
-    if proj:
-        project_id = str(proj["project_id"])
-        print(f"project exists: {project_id}")
-    else:
-        project_id = str(create_project(ProjectIn(name=PROJECT, description=(
-            "Sample data: the Kubernetes concepts docs (CC BY 4.0). A public test track; nothing about the "
-            "method depends on it.")), p).project_id)
-        print(f"created project {project_id}")
-
-    files = sorted(DOCS.rglob("*.md"))
-    payload = [(str(f.relative_to(DOCS)), f.read_bytes(), k8s_url(str(f.relative_to(DOCS)))) for f in files]
-    with tenant_tx(p.org_id) as conn:
-        ds = one(conn, "SELECT document_set_id FROM document_sets WHERE project_id = :p AND name = 'Kubernetes concepts'",
-                 {"p": project_id})
-        if not ds:
-            ds = one(conn, "INSERT INTO document_sets (org_id, project_id, name, source_type, source_uri) "
-                           "VALUES (:o, :p, 'Kubernetes concepts', 'local', 'github:kubernetes/website/content/en/docs/concepts') "
-                           "RETURNING document_set_id", {"o": p.org_id, "p": project_id})
-        ds_id = str(ds["document_set_id"])
-        stats = store_files(conn, p.org_id, ds_id, payload)
-    print(f"documents: {stats}")
     t0 = time.time()
-    ingest_document_set(p.org_id, ds_id)
+    project_id, created = load_demo(p)  # jobs run inline here, so indexing is done when this returns
+    print(f"{'created' if created else 'reused'} project {project_id} in {time.time() - t0:.1f}s")
     with tenant_tx(p.org_id) as conn:
         idx = rows(conn, "SELECT cc.chunk_size, i.embedding_model, i.status, i.n_chunks FROM indexes i "
-                         "JOIN chunk_configs cc USING (chunk_config_id) WHERE i.document_set_id = :d", {"d": ds_id})
+                         "JOIN chunk_configs cc USING (chunk_config_id) JOIN document_sets d USING (document_set_id) "
+                         "WHERE d.project_id = :p", {"p": project_id})
+        ts = one(conn, "SELECT test_set_id, status FROM test_sets WHERE project_id = :p ORDER BY version DESC LIMIT 1",
+                 {"p": project_id})
     for i in idx:
         print(f"  index chunk={i['chunk_size']:<5} {i['embedding_model']:<32} {i['status']:<8} {i['n_chunks']} chunks")
-    print(f"indexed in {time.time() - t0:.1f}s")
-
-    data = json.loads(TESTSET.read_text())
-    with tenant_tx(p.org_id) as conn:
-        ts = one(conn, "SELECT test_set_id, status FROM test_sets WHERE project_id = :p AND name = :n ORDER BY version DESC LIMIT 1",
-                 {"p": project_id, "n": data["name"]})
-    if not ts:
-        body = TestSetImport(document_set_id=ds_id, name=data["name"], drafted_by=data.get("drafted_by"), cases=[
-            {"question": c["question"], "reference_answer": c["reference_answer"], "evidence": c["evidence"],
-             "source_filename": c["source_filename"], "in_ci_subset": bool(c.get("ci"))} for c in data["cases"]])
-        ts_out = import_test_set(project_id, body, p)
-        ts = {"test_set_id": ts_out.test_set_id, "status": ts_out.status}
-        print(f"imported {len(data['cases'])} draft questions into test set {ts['test_set_id']} (pending review)")
     ts_id = str(ts["test_set_id"])
+    print(f"test set {ts_id}: {ts['status']}")
     if approve_all and ts["status"] != "frozen":
         approve(ts_id, p)
         print("approved every pending question (review skipped)")
@@ -107,13 +62,12 @@ def run(subset: int | None, trigger: str) -> int:
     from app.schemas import RunIn
 
     p = principal()
-    with tenant_tx(p.org_id) as conn:
-        proj = one(conn, "SELECT project_id FROM projects WHERE name = :n", {"n": PROJECT})
-    if not proj:
+    project_id = find_project(p)
+    if not project_id:
         print("Run `seed` first.")
         return 1
     t0 = time.time()
-    r = create_run(RunIn(project_id=proj["project_id"], subset=subset, trigger=trigger), p)
+    r = create_run(RunIn(project_id=project_id, subset=subset, trigger=trigger), p)
     r = read_run(str(r.run_id), p)
     print(f"run {r.run_id}: {r.status} in {time.time() - t0:.0f}s, {r.tokens_used} tokens, ${r.cost_usd:.4f}")
     print_scoreboard(r.summary or {})

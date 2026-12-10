@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useTestSet, useTestSetActions } from '@/api/hooks'
 import type { TestCase } from '@/api/client'
-import { ErrorNote, Loading, Panel, Status } from '@/components/bits'
+import { ErrorNote, Guide, Loading, Panel, Status } from '@/components/bits'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Field, Input, Textarea } from '@/components/ui/input'
@@ -91,13 +91,17 @@ export function TestSetReview() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Link to={`/projects/${id}/test-sets`} className="text-sm text-steel hover:text-ink">Test sets</Link>
+          <Link to={`/projects/${id}/test-sets`} className="text-sm text-steel hover:text-ink">Questions</Link>
           <h2 className="mt-1 flex items-center gap-3">
             {t.name} <span className="text-steel">v{t.version}</span> <Status value={t.status} />
           </h2>
           <p className="mt-1 text-sm text-steel">
             {t.drafted_by ? `Drafted by ${t.drafted_by}.` : 'Imported.'}{' '}
-            {frozen ? `Frozen with ${counts.approved} questions.` : `${reviewed} of ${total} reviewed.`}
+            {frozen
+              ? `Frozen with ${counts.approved} questions: ready to use in a run.`
+              : counts.pending
+                ? `${reviewed} of ${total} checked. ${counts.pending} to go.`
+                : `All ${total} checked. Freeze the set to use it in a run.`}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -113,7 +117,11 @@ export function TestSetReview() {
             <>
               <Button variant="secondary" onClick={() => setAdding(true)}><Plus size={16} /> Add question</Button>
               {!!counts.pending && <Button variant="secondary" onClick={() => setConfirmAll(true)}>Approve the rest</Button>}
-              <Button disabled={!!counts.pending || !counts.approved || actions.freeze.isPending} onClick={() => actions.freeze.mutate()}>
+              <Button
+                disabled={!!counts.pending || !counts.approved || actions.freeze.isPending}
+                title={counts.pending ? `Check the ${counts.pending} remaining questions first` : 'Lock the set so every run uses the same exam'}
+                onClick={() => actions.freeze.mutate()}
+              >
                 Freeze test set
               </Button>
             </>
@@ -126,6 +134,21 @@ export function TestSetReview() {
         </div>
       )}
       <ErrorNote error={actions.freeze.error ?? actions.newVersion.error ?? actions.edit.error} />
+      {!frozen && (
+        <Guide id="review" title="How to check a question">
+          <p>
+            On the right is the page the question came from, with the answering sentence highlighted. Read the question, then:
+          </p>
+          <ul className="mt-1.5 grid gap-x-6 gap-y-1 sm:grid-cols-3">
+            <li><span className="font-medium text-pass">Approve</span> it if the answer is right and the highlight supports it.</li>
+            <li><span className="font-medium text-ink">Edit</span> the text if it's close, then save and approve.</li>
+            <li><span className="font-medium text-fail">Delete</span> it if it's wrong, vague or not worth asking.</li>
+          </ul>
+          <p className="mt-1.5">
+            When none are left, freeze the set. Shortcuts: <kbd>a</kbd> approve, <kbd>d</kbd> delete, <kbd>j</kbd>/<kbd>k</kbd> next and previous.
+          </p>
+        </Guide>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
         <div className="space-y-3">
@@ -213,18 +236,18 @@ function CaseEditor({
         <div className="flex items-center justify-between gap-3">
           <h3>Question {c.position + 1}</h3>
           <span className="flex items-center gap-2">
-            {c.in_ci_subset && <span className="rounded bg-floor px-2 py-0.5 text-xs text-steel ring-1 ring-rule">In CI subset</span>}
+            {c.in_ci_subset && <span className="rounded bg-floor px-2 py-0.5 text-xs text-steel ring-1 ring-rule" title="One of the questions the GitHub check asks">In GitHub check</span>}
             {c.edited && <span className="text-xs text-steel">Edited</span>}
             <Status value={c.review_status} />
           </span>
         </div>
         <Field label="Question"><Textarea rows={3} value={q} disabled={frozen} onChange={(e) => setQ(e.target.value)} /></Field>
-        <Field label="Reference answer"><Textarea rows={4} value={a} disabled={frozen} onChange={(e) => setA(e.target.value)} /></Field>
-        <Field label="Evidence" hint="The exact sentence in the source that answers the question. Retrieval is scored by whether search finds it.">
+        <Field label="Correct answer" hint="What a good bot should say. Answers are graded against it."><Textarea rows={4} value={a} disabled={frozen} onChange={(e) => setA(e.target.value)} /></Field>
+        <Field label="Evidence" help="evidence" hint="Copied word for word from the source. Search is scored on whether it finds this sentence.">
           <Textarea rows={3} value={ev} disabled={frozen} onChange={(e) => setEv(e.target.value)} />
         </Field>
         {!evidenceFound && (
-          <p className="text-sm text-wait">This quote isn't in the excerpt shown. Check it against the full document.</p>
+          <p className="text-sm text-wait">This sentence isn't in the excerpt shown, so it isn't highlighted. Open the full page to check it.</p>
         )}
         {!frozen && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-4">
@@ -238,7 +261,7 @@ function CaseEditor({
                 variant="ghost"
                 onClick={() => actions.edit.mutate({ id: c.test_case_id, patch: { in_ci_subset: !c.in_ci_subset } })}
               >
-                {c.in_ci_subset ? 'Remove from CI' : 'Add to CI'}
+                {c.in_ci_subset ? 'Remove from GitHub check' : 'Add to GitHub check'}
               </Button>
             </div>
             <div className="flex gap-2">
@@ -267,7 +290,7 @@ function CaseEditor({
       <Panel className="p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3>Source</h3>
+            <h3>Where it came from</h3>
             <p className="mt-0.5 text-sm text-steel">{c.source_title ?? 'No source document'}</p>
           </div>
           {c.source_url && (
@@ -319,7 +342,7 @@ function AddDialog({ open, onClose, actions }: { open: boolean; onClose: () => v
         }}
       >
         <Field label="Question"><Input required minLength={3} value={f.question} onChange={(e) => setF({ ...f, question: e.target.value })} /></Field>
-        <Field label="Reference answer"><Textarea required rows={3} value={f.reference_answer} onChange={(e) => setF({ ...f, reference_answer: e.target.value })} /></Field>
+        <Field label="Correct answer"><Textarea required rows={3} value={f.reference_answer} onChange={(e) => setF({ ...f, reference_answer: e.target.value })} /></Field>
         <Field label="Evidence" hint="Optional. Paste the sentence from the document that answers it.">
           <Textarea rows={2} value={f.evidence} onChange={(e) => setF({ ...f, evidence: e.target.value })} />
         </Field>

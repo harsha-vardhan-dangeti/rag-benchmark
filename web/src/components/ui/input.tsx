@@ -1,4 +1,6 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import { cloneElement, isValidElement, useId, type InputHTMLAttributes, type ReactElement, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { Explain } from '@/components/Term'
+import type { TermKey } from '@/lib/glossary'
 import { cn } from '@/lib/utils'
 
 const field =
@@ -14,12 +16,31 @@ export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectEleme
   <select className={cn(field, 'h-9 pr-8', className)} {...p} />
 )
 
-export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
+export function Field({
+  label,
+  hint,
+  error,
+  help,
+  children,
+}: {
+  label: string
+  hint?: string
+  error?: string
+  /** A glossary entry explaining the field, shown behind a question-mark button. */
+  help?: TermKey
+  children: ReactNode
+}) {
+  const auto = useId()
+  const el = isValidElement(children) ? (children as ReactElement<{ id?: string }>) : null
+  const id = el?.props.id ?? auto
   return (
-    <label className="block space-y-1.5">
-      <span className="text-sm font-medium text-ink">{label}</span>
-      {children}
+    <div className="block space-y-1.5">
+      <span className="flex items-center gap-1.5">
+        <label htmlFor={id} className="text-sm font-medium text-ink">{label}</label>
+        {help && <Explain k={help} />}
+      </span>
+      {el ? cloneElement(el, { id }) : children}
       {error ? <span className="block text-xs text-fail">{error}</span> : hint && <span className="block text-xs text-steel">{hint}</span>}
-    </label>
+    </div>
   )
 }

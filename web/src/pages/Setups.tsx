@@ -3,13 +3,14 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useParams } from 'react-router'
 import { z } from 'zod'
-import { useMe, useSetupActions, useSetups } from '@/api/hooks'
+import { useDocumentSets, useMe, useSetupActions, useSetups } from '@/api/hooks'
 import type { Setup } from '@/api/client'
-import { Empty, ErrorNote, Loading, Panel, Status } from '@/components/bits'
+import { Empty, ErrorNote, Guide, Loading, Panel, Status } from '@/components/bits'
+import { Explain, Term } from '@/components/Term'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Field, Input, Select } from '@/components/ui/input'
-import { describeSetup, modelName } from '@/lib/format'
+import { modelName, plainSetup } from '@/lib/format'
 
 const EMBEDDING_MODELS = [
   { value: 'local:BAAI/bge-small-en-v1.5', label: 'bge-small-en-v1.5 (runs locally, free)', openai: false },
@@ -47,6 +48,8 @@ type FormOut = z.output<typeof schema>
 export function Setups() {
   const { id = '' } = useParams()
   const setups = useSetups(id)
+  const docs = useDocumentSets(id)
+  const hasDocs = !!docs.data?.length
   const actions = useSetupActions(id)
   const [open, setOpen] = useState(false)
 
@@ -56,28 +59,32 @@ export function Setups() {
         <div>
           <h2>Setups</h2>
           <p className="mt-1 max-w-2xl text-sm text-steel">
-            A setup is one way of building your bot: how documents are chunked, how passages are found, and which model writes
-            the answer. Every run puts each active setup through the same exam.
+            A <Term k="setup">setup</Term> is one way of building your bot: how documents are split, how passages are found, and
+            which model writes the answer. Every run puts each setup through the same exam, so you see which works best.
           </p>
         </div>
         <Button onClick={() => setOpen(true)}>Add setup</Button>
       </div>
       {setups.isLoading && <Loading />}
       <ErrorNote error={setups.error ?? actions.archive.error} />
+      <Guide id="setups" title="You don't have to change anything here">
+        Four setups that cover the most common choices were added for you, from simplest to most advanced. Run the comparison
+        with them first; add your own later if you want to test an idea, such as a different answer model.
+      </Guide>
       {setups.data?.length === 0 && (
         <Empty title="No setups" action={<Button onClick={() => setOpen(true)}>Add setup</Button>}>
           Add a setup to compare.
         </Empty>
       )}
       <ul className="grid gap-4 md:grid-cols-2">
-        {setups.data?.map((s) => <SetupCard key={s.setup_id} s={s} onArchive={() => actions.archive.mutate(s.setup_id)} />)}
+        {setups.data?.map((s) => <SetupCard key={s.setup_id} s={s} hasDocs={hasDocs} onArchive={() => actions.archive.mutate(s.setup_id)} />)}
       </ul>
       <NewSetup projectId={id} open={open} onClose={() => setOpen(false)} />
     </div>
   )
 }
 
-function SetupCard({ s, onArchive }: { s: Setup; onArchive: () => void }) {
+function SetupCard({ s, hasDocs, onArchive }: { s: Setup; hasDocs: boolean; onArchive: () => void }) {
   const [confirm, setConfirm] = useState(false)
   const c = s.config as Record<string, unknown>
   return (
@@ -85,25 +92,25 @@ function SetupCard({ s, onArchive }: { s: Setup; onArchive: () => void }) {
       <Panel className="h-full p-5">
         <div className="flex items-start justify-between gap-3">
           <h3>{s.name}</h3>
-          <Status value={s.index_ready ? 'ready' : 'indexing'} />
+          <Status value={s.index_ready ? 'ready' : hasDocs ? 'indexing' : 'no_documents'} />
         </div>
-        <p className="mt-1.5 text-sm text-steel">{describeSetup(c)}.</p>
+        <p className="mt-1.5 text-sm text-steel">{plainSetup(c)}</p>
         <dl className="num mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt className="text-steel">Chunks</dt>
-          <dd>{String(c.chunk_size)} tokens, {String(c.overlap)} overlap</dd>
-          <dt className="text-steel">Search</dt>
-          <dd>{c.search_mode === 'hybrid' ? 'Keyword + vector, fused' : c.search_mode === 'keyword' ? 'Keyword' : 'Vector'}</dd>
-          <dt className="text-steel">Reranker</dt>
-          <dd>{c.reranker ? `${modelName(c.reranker)}, top ${String(c.rerank_candidates)}` : 'None'}</dd>
-          <dt className="text-steel">Embeddings</dt>
+          <dt className="flex items-center gap-1.5 text-steel">Passage length <Explain k="chunk_size" /></dt>
+          <dd>{String(c.chunk_size)} tokens, {String(c.overlap)} shared with the next</dd>
+          <dt className="flex items-center gap-1.5 text-steel">Search <Explain k={c.search_mode === 'hybrid' ? 'hybrid' : c.search_mode === 'keyword' ? 'keyword' : 'vector'} /></dt>
+          <dd>{c.search_mode === 'hybrid' ? 'Hybrid (meaning + exact words)' : c.search_mode === 'keyword' ? 'Keyword (exact words)' : 'Vector (meaning)'}</dd>
+          <dt className="flex items-center gap-1.5 text-steel">Reranker <Explain k="reranker" /></dt>
+          <dd>{c.reranker ? `${modelName(c.reranker)}, re-sorts the top ${String(c.rerank_candidates)}` : 'None'}</dd>
+          <dt className="flex items-center gap-1.5 text-steel">Embeddings <Explain k="embedding" /></dt>
           <dd>{modelName(c.embedding_model)}</dd>
-          <dt className="text-steel">Answers</dt>
+          <dt className="flex items-center gap-1.5 text-steel">Answers <Explain k="answer_model" /></dt>
           <dd>{modelName(c.answer_model)}</dd>
         </dl>
         <div className="mt-4 flex justify-end">
           {confirm ? (
             <span className="flex items-center gap-2 text-sm">
-              Past runs keep their results.
+              Hide it from new runs? Past results stay.
               <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>Cancel</Button>
               <Button size="sm" variant="danger" onClick={onArchive}>Archive</Button>
             </span>
@@ -143,7 +150,7 @@ function NewSetup({ projectId, open, onClose }: { projectId: string; open: boole
       open={open}
       onOpenChange={(o) => !o && onClose()}
       title="Add a setup"
-      description="If no index exists yet for this chunk size and embedding model, one is built before the setup can run."
+      description="Change one thing at a time from a setup you know, so you can tell what made the difference. New passage lengths are indexed before the setup can run."
     >
       <form
         className="space-y-4"
@@ -166,41 +173,53 @@ function NewSetup({ projectId, open, onClose }: { projectId: string; open: boole
           ),
         )}
       >
-        <Field label="Name" error={e.name?.message}><Input placeholder="E: Big chunks + rerank" {...register('name')} /></Field>
-        <div className="grid grid-cols-3 gap-3">
-          <Field label="Chunk size" hint="Tokens" error={e.chunk_size?.message}><Input type="number" className="num" {...register('chunk_size')} /></Field>
-          <Field label="Overlap" hint="Tokens" error={e.overlap?.message}><Input type="number" className="num" {...register('overlap')} /></Field>
-          <Field label="Passages kept" error={e.top_k?.message}><Input type="number" className="num" {...register('top_k')} /></Field>
-        </div>
-        <Field label="Search">
-          <Select {...register('search_mode')}>
-            <option value="vector">Vector (meaning)</option>
-            <option value="keyword">Keyword (exact words)</option>
-            <option value="hybrid">Keyword + vector, fused</option>
-          </Select>
-        </Field>
+        <Field label="Name" hint="Say what's different, so it's easy to spot on the scoreboard." error={e.name?.message}><Input placeholder="E: Big chunks + rerank" {...register('name')} /></Field>
+        <fieldset className="space-y-3 border-t border-rule pt-4">
+          <legend className="pr-2 text-sm text-steel">How documents are split</legend>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Passage length" help="chunk_size" hint="In tokens. 256 is short, 1024 is long." error={e.chunk_size?.message}><Input type="number" className="num" {...register('chunk_size')} /></Field>
+            <Field label="Overlap" help="overlap" hint="Usually about a tenth of the length." error={e.overlap?.message}><Input type="number" className="num" {...register('overlap')} /></Field>
+          </div>
+        </fieldset>
+        <fieldset className="space-y-3 border-t border-rule pt-4">
+          <legend className="pr-2 text-sm text-steel">How passages are found</legend>
+          <div className="grid grid-cols-[1fr_140px] gap-3">
+            <Field label="Search" help="hybrid">
+              <Select {...register('search_mode')}>
+                <option value="vector">By meaning (vector)</option>
+                <option value="keyword">By exact words (keyword)</option>
+                <option value="hybrid">Both together (hybrid)</option>
+              </Select>
+            </Field>
+            <Field label="Passages kept" help="top_k" error={e.top_k?.message}><Input type="number" className="num" {...register('top_k')} /></Field>
+          </div>
         <div className="grid grid-cols-[auto_1fr] items-end gap-3">
-          <label className="flex h-9 items-center gap-2 text-sm">
-            <input type="checkbox" className="size-4 accent-ink" {...register('rerank')} /> Rerank with a cross-encoder
-          </label>
+          <span className="flex h-9 items-center gap-2 text-sm">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="size-4 accent-ink" {...register('rerank')} /> Re-sort results with a reranker
+            </label>
+            <Explain k="reranker" />
+          </span>
           {rerank && (
-            <Field label="Candidates to rerank" error={e.rerank_candidates?.message}>
+            <Field label="How many to re-sort" error={e.rerank_candidates?.message}>
               <Input type="number" className="num" {...register('rerank_candidates')} />
             </Field>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Embedding model">
+        </fieldset>
+        <fieldset className="grid grid-cols-2 gap-3 border-t border-rule pt-4">
+          <legend className="pr-2 text-sm text-steel">Which models</legend>
+          <Field label="Embedding model" help="embedding">
             <Select {...register('embedding_model')}>
               {EMBEDDING_MODELS.map((m) => <option key={m.value} value={m.value} disabled={m.openai && offline}>{m.label}</option>)}
             </Select>
           </Field>
-          <Field label="Answer model">
+          <Field label="Answer model" help="answer_model">
             <Select {...register('answer_model')}>
               {ANSWER_MODELS.map((m) => <option key={m.value} value={m.value} disabled={m.openai && offline}>{m.label}</option>)}
             </Select>
           </Field>
-        </div>
+        </fieldset>
         {offline && <p className="text-sm text-steel">OpenAI models unlock once you add a key in Settings.</p>}
         <ErrorNote error={create.error} />
         <div className="flex justify-end"><Button disabled={create.isPending}>Add setup</Button></div>

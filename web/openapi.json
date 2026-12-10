@@ -3298,6 +3298,72 @@
     }
    }
   },
+  "/demo": {
+   "post": {
+    "tags": [
+     "projects"
+    ],
+    "summary": "Load Demo",
+    "description": "Add the Kubernetes example project to your workspace, or return it if it's already there.\n\nIndexing runs in the background; the drafted questions arrive waiting for your review.",
+    "operationId": "load_demo_demo_post",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "x-org-id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Org-Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DemoOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/health": {
    "get": {
     "tags": [
@@ -3566,6 +3632,25 @@
      "files"
     ],
     "title": "Body_upload_document_set_projects__project_id__document_sets_post"
+   },
+   "DemoOut": {
+    "properties": {
+     "project_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Project Id"
+     },
+     "created": {
+      "type": "boolean",
+      "title": "Created"
+     }
+    },
+    "type": "object",
+    "required": [
+     "project_id",
+     "created"
+    ],
+    "title": "DemoOut"
    },
    "DocumentOut": {
     "properties": {

@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import documents, projects, runs, settings, setups, test_sets
+from app.api import demo, documents, projects, runs, settings, setups, test_sets
 from app.config import get_settings
 
 app = FastAPI(
@@ -22,7 +22,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for r in (projects.router, documents.router, test_sets.router, setups.router, runs.router, settings.router):
+for r in (projects.router, documents.router, test_sets.router, setups.router, runs.router, settings.router, demo.router):
     app.include_router(r)
 
 

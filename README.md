@@ -103,7 +103,7 @@ Needs Docker, [uv](https://docs.astral.sh/uv/), Python 3.12 or 3.13 and Node 22+
 ```bash
 make setup     # backend and web dependencies
 make db        # Postgres with pgvector, and Redis, in Docker
-make demo      # load the Kubernetes demo: 189 docs, two indexes, the 81-question exam (about 2 minutes)
+make demo      # optional: preload the Kubernetes demo from the command line (about 2 minutes)
 ```
 
 Then run these three, each in its own terminal:
@@ -114,8 +114,12 @@ make worker    # ingest and eval jobs
 make web       # http://localhost:5180
 ```
 
-Open the demo project, review the exam on the **Test sets** tab, freeze it, and start a run from **Runs**. Or,
-from the command line:
+The first screen offers two ways in: **Open the example** adds the Kubernetes project in one click (its questions
+are ready to review while it indexes in the background), or **Start a project** with your own files. Inside a
+project, the numbered tabs follow the four steps and a bar under them always names the next one. Every technical
+term has a plain-language explanation behind its underline or **?** icon, and **Help** in the header lists them all.
+
+Or, from the command line:
 
 ```bash
 make eval      # run the frozen exam over every setup and print the scoreboard

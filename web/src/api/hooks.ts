@@ -22,6 +22,15 @@ export function useCreateProject() {
   })
 }
 
+/** Adds the Kubernetes example project (or finds it, if it's already there). */
+export function useLoadDemo() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => unwrap(await api.POST('/demo')),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['projects'] }),
+  })
+}
+
 export function useUpdateProject(projectId: string) {
   const qc = useQueryClient()
   return useMutation({
