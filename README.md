@@ -226,6 +226,17 @@ What's built and what isn't:
 
 ---
 
+## Documentation
+
+Developer documentation, with architecture and flow diagrams, is in [`docs/`](docs/README.md):
+
+- [Setup](docs/setup.md): from a fresh clone to a running app, plus troubleshooting
+- [Architecture](docs/architecture.md): system context, containers, backend layers, code map, design decisions
+- [Data model](docs/data-model.md): entity relationships, lifecycles, indexes, JSON columns
+- [Pipelines](docs/pipelines.md): ingestion, chunking, retrieval, drafting, evaluation runs, scoring
+- [API reference](docs/api.md), [Web app](docs/web-app.md), [Auth and security](docs/auth-and-security.md)
+- [CI quality gate](docs/ci-gate.md), [Deployment](docs/deployment.md), [Development guide](docs/development.md)
+
 ## Repository layout
 
 ```
@@ -237,6 +248,7 @@ backend/            FastAPI app, workers, migrations, tests, demo scripts
 web/                React app (Vite, TanStack Query, Tailwind, Recharts)
 landing/            static landing page
 data/               Kubernetes demo documents and exam (CC BY 4.0)
+docs/               developer documentation and diagrams
 .github/actions/    the rag-gate GitHub Action
 ```
 
