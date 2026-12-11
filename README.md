@@ -220,7 +220,7 @@ What's built and what isn't:
 - Google Drive folders are not supported yet; upload files or link a public GitHub folder.
 - The LLM judge, LLM drafting and OpenAI answering are tested against a fake model, not against the OpenAI API.
   The numbers above are from offline mode.
-- The AWS deployment (`infra/`: Terraform for CloudFront, S3, EC2, RDS, Cognito and more) is written and validated,
+- The AWS deployment (`infra/`: Terraform for CloudFront, S3, EC2, Cognito and more) is written and validated,
   but not yet applied to a real AWS account. Local development uses dev mode and disk storage.
 - Pricing tiers on the landing page are a sketch. There are no payments.
 
@@ -270,8 +270,8 @@ Configuration lives in `.env` (see [`.env.example`](.env.example)) and `web/.env
 ### Deploying to AWS
 
 [`infra/`](infra) is Terraform for the whole production setup: CloudFront in front of an S3 site and an EC2 server
-(API, worker and Redis in Docker), RDS PostgreSQL with pgvector, S3 for uploads, Cognito for sign-in, ECR, IAM
-roles, Parameter Store and a budget alert. [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) deploys
+(API, worker, Postgres with pgvector and Redis in Docker, with nightly database dumps to S3), S3 for uploads,
+Cognito for sign-in, ECR, IAM roles, Parameter Store and a budget alert. [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) deploys
 every push to `main`, signing in to AWS with OIDC. Steps, costs and day-to-day tasks are in
 [docs/deployment.md](docs/deployment.md).
 

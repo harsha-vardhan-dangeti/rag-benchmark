@@ -5,7 +5,7 @@ variable "project" {
 }
 
 variable "region" {
-  description = "AWS region. ap-south-1 is Mumbai."
+  description = "AWS region. ap-south-1 is Mumbai. A new account on the free plan may only use its home region (set it in terraform.tfvars)."
   type        = string
   default     = "ap-south-1"
 }
@@ -24,23 +24,23 @@ variable "alert_email" {
 variable "monthly_budget_usd" {
   description = "Monthly spend that triggers an alert email (at 80% actual and 100% forecast)."
   type        = number
-  default     = 40
+  default     = 25
 }
 
 variable "instance_type" {
-  description = "EC2 size for the API, worker and Redis. Graviton (t4g) is cheaper; the worker needs about 3 GB."
+  description = "EC2 size for the API, worker, Postgres and Redis. t4g.small (2 GB, plus 2 GB of swap) is the cheapest that fits; t4g.medium gives the worker more room."
   type        = string
-  default     = "t4g.medium"
+  default     = "t4g.small"
 }
 
-variable "db_instance_class" {
-  description = "RDS size. db.t4g.micro is the smallest that runs Postgres 17."
-  type        = string
-  default     = "db.t4g.micro"
+variable "data_volume_gb" {
+  description = "Size of the separate disk that holds Postgres, Redis and the model cache. It outlives the server."
+  type        = number
+  default     = 10
 }
 
-variable "db_deletion_protection" {
-  description = "Stops `terraform destroy` from deleting the database. Set false only when you mean to tear down."
-  type        = bool
-  default     = true
+variable "backup_retention_days" {
+  description = "How long nightly database dumps are kept in S3."
+  type        = number
+  default     = 14
 }

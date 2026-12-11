@@ -2,6 +2,6 @@
 alert_email = "you@example.com"
 
 # Optional overrides:
-# region             = "ap-south-1"
-# monthly_budget_usd = 40
-# instance_type      = "t4g.medium"
+# region             = "ap-south-1"  # a new free-plan account may only use its home region
+# monthly_budget_usd = 25
+# instance_type      = "t4g.small"

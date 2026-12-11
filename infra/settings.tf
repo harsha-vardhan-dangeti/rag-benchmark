@@ -7,8 +7,19 @@ resource "random_password" "app_secret" {
   special = false
 }
 
+resource "random_password" "db_admin" {
+  length  = 32
+  special = false # the passwords go into connection URLs
+}
+
+resource "random_password" "db_app" {
+  length  = 32
+  special = false
+}
+
 locals {
-  db_host = aws_db_instance.main.address
+  # Postgres runs in the "db" container on the server; only containers on its Docker network can reach it.
+  db_host = "db"
   settings = {
     AUTH_MODE            = "cognito"
     AWS_REGION           = var.region
@@ -19,8 +30,9 @@ locals {
     CORS_ORIGINS         = "https://${aws_cloudfront_distribution.main.domain_name}"
   }
   secrets = {
-    DATABASE_URL       = "postgresql+psycopg://rag_app:${random_password.db_app.result}@${local.db_host}:5432/ragbench?sslmode=require"
-    ADMIN_DATABASE_URL = "postgresql+psycopg://ragbench_admin:${random_password.db_admin.result}@${local.db_host}:5432/ragbench?sslmode=require"
+    DATABASE_URL       = "postgresql+psycopg://rag_app:${random_password.db_app.result}@${local.db_host}:5432/ragbench"
+    ADMIN_DATABASE_URL = "postgresql+psycopg://ragbench_admin:${random_password.db_admin.result}@${local.db_host}:5432/ragbench"
+    POSTGRES_PASSWORD  = random_password.db_admin.result # read by the db container on first start
     APP_SECRET         = random_password.app_secret.result
   }
 }

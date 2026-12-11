@@ -23,17 +23,14 @@ flowchart LR
     ci(["GitHub check<br/>(rag-gate)"]) -->|"HTTPS /api"| cf
     browser -->|"sign in, sign up"| cog["Cognito<br/>user pool"]
     cf -->|"/* via Origin Access Control"| site[("S3: site bucket")]
-    cf -->|"/api/* over HTTP,<br/>CloudFront IPs only"| ec2
-    subgraph vpc["VPC 10.20.0.0/16"]
-        subgraph pub["Public subnet"]
-            ec2["EC2 t4g.medium<br/>Docker Compose:<br/>api, worker, redis"]
-        end
-        subgraph priv["Private subnets"]
-            rds[("RDS PostgreSQL 17<br/>pgvector")]
-        end
+    cf -->|"/api/*, HTTP,<br/>CloudFront IPs only"| ec2
+    subgraph vpc["VPC 10.20.0.0/16, one public subnet"]
+        ec2["EC2 t4g.small<br/>Docker Compose:<br/>api, worker, Postgres, Redis"]
+        vol[("EBS data disk /data<br/>Postgres, Redis, models")]
+        ec2 --- vol
     end
-    ec2 -->|"5432, from the app<br/>security group only"| rds
     ec2 -->|"instance role"| docs[("S3: documents")]
+    ec2 -->|"nightly pg_dump"| bk[("S3: backups<br/>kept 14 days")]
     ec2 -->|"instance role"| ssm["SSM Parameter Store<br/>settings and secrets"]
     ec2 --> logs["CloudWatch Logs"]
     ec2 -.->|"verifies ID tokens<br/>with the pool's JWKS"| cog
@@ -43,23 +40,29 @@ flowchart LR
 |---|---|---|---|
 | Site and API address | CloudFront | [`cdn.tf`](../infra/cdn.tf) | One `*.cloudfront.net` address with HTTPS. `/api/*` goes to EC2 uncached; [`api-prefix.js`](../infra/functions/api-prefix.js) drops `/api`. Everything else comes from S3; [`site-router.js`](../infra/functions/site-router.js) maps the app's routes to `app.html`. Same origin, so no CORS. |
 | Website files | S3 (private) | [`storage.tf`](../infra/storage.tf) | Only CloudFront can read it, through Origin Access Control. |
-| API, worker, Redis | One EC2 server (Graviton, Amazon Linux 2023) | [`compute.tf`](../infra/compute.tf) | Docker Compose with [`server/compose.yml`](../infra/server/compose.yml). Port 80 is open only to CloudFront's managed prefix list. No SSH: shell access is through Session Manager. IMDSv2 only. |
-| Database | RDS PostgreSQL 17 | [`database.tf`](../infra/database.tf) | Private subnets, encrypted, 7 days of automatic backups, deletion protection. |
+| API, worker, Postgres, Redis | One EC2 server (Graviton t4g.small, Amazon Linux 2023) | [`compute.tf`](../infra/compute.tf) | Docker Compose with [`server/compose.yml`](../infra/server/compose.yml). Port 80 is open only to CloudFront's managed prefix list. No SSH: shell access is through Session Manager. IMDSv2 only. 2 GB of memory plus 2 GB of swap. |
+| Database | Postgres 17 with pgvector, in Docker | [`server/compose.yml`](../infra/server/compose.yml) | Reachable only on the server's Docker network. Its files are on a separate encrypted EBS volume that outlives the server. |
+| Database backups | S3 + a systemd timer | [`server/backup.sh`](../infra/server/backup.sh) | `pg_dump` every night at 19:00 UTC to the backups bucket; S3 deletes dumps after 14 days. |
 | Uploaded documents | S3 (private, encrypted) | [`storage.tf`](../infra/storage.tf) | The server reads and writes it through its instance role; no keys. |
 | Sign-in | Cognito user pool | [`auth.tf`](../infra/auth.tf) | Email and password, email confirmed with a code. The API checks the ID token (`backend/app/auth.py`). |
-| Settings and secrets | SSM Parameter Store | [`settings.tf`](../infra/settings.tf) | Database URLs and `APP_SECRET` are SecureString. |
+| Settings and secrets | SSM Parameter Store | [`settings.tf`](../infra/settings.tf) | Database URLs, the Postgres password and `APP_SECRET` are SecureString. |
 | Container images | ECR | [`storage.tf`](../infra/storage.tf) | Tagged with the git commit, scanned on push, last 10 kept. |
 | Permissions | IAM | [`iam.tf`](../infra/iam.tf) | A least-privilege role for the server, and one for GitHub Actions through OIDC (only pushes to `main`). |
-| Network | VPC, subnets, security groups | [`network.tf`](../infra/network.tf) | No NAT gateway: the server uses its public IP for outbound traffic, and the database needs none. |
+| Network | VPC, one public subnet, a security group | [`network.tf`](../infra/network.tf) | No NAT gateway and no private subnet: nothing else needs one. |
 | Logs | CloudWatch Logs | [`compute.tf`](../infra/compute.tf) | Group `/ragbench/app`, kept 14 days. Docker's `awslogs` driver sends each container's output. |
-| Spending alerts | AWS Budgets | [`budget.tf`](../infra/budget.tf) | Emails at 80% of the monthly budget, and when the month is forecast to pass it. |
+| Spending alerts | AWS Budgets | [`budget.tf`](../infra/budget.tf) | Emails at 80% of the monthly budget, and when the month is forecast to pass it. Counts spending before credits, so it works on a free-plan account. |
 
 **Choices made to keep the bill small**, and what they cost:
 
-- **One server instead of ECS Fargate with a load balancer.** No load balancer (a fixed monthly charge) and no
-  NAT gateway. The cost: a server restart is a few minutes of downtime, and it does not scale out.
-- **Redis in Docker instead of ElastiCache.** The queue holds only job ids; losing it during a restart loses only
-  queued jobs, which show as stuck and can be re-run.
+- **Postgres on the server instead of RDS.** RDS would add about $20 a month. In exchange you run the database
+  yourself: backups are the nightly dumps (up to a day of data can be lost), there is no point-in-time restore,
+  and upgrades are yours. Moving to RDS later means adding an `aws_db_instance`, restoring a dump into it and
+  changing `DATABASE_URL`.
+- **One small server instead of ECS Fargate with a load balancer.** No load balancer (a fixed monthly charge) and
+  no NAT gateway. A server restart is a few minutes of downtime, and it does not scale out. On 2 GB, the worker
+  embeds 16 passages and reranks 5 at a time to stay near 1.1 GB at its peak (`app/llm/adapter.py`,
+  `app/rag/retrieval.py`).
+- **Redis in Docker instead of ElastiCache.** The queue holds only job ids, kept on the data disk.
 - **CloudFront's own certificate instead of a domain.** No Route 53 or certificate needed. A custom domain is an
   ACM certificate (in `us-east-1`) and an `aliases` entry away.
 - **CloudFront talks to the server over HTTP.** Only CloudFront's IP ranges can reach port 80, but that leg is
@@ -67,22 +70,25 @@ flowchart LR
 
 ## What it costs
 
-These are rough estimates for light use, not AWS quotes. Check the [AWS pricing calculator](https://calculator.aws/)
-for your region.
+On-demand prices for Sydney (ap-southeast-2), from the AWS Pricing API in December 2026:
 
-| Item | Roughly per month |
-|---|---|
-| EC2 t4g.medium, on all month, plus 30 GB of disk | $20–30 |
-| RDS db.t4g.micro with 20 GB | $15–20 |
-| The server's public IPv4 address | about $4 |
-| CloudFront, S3, ECR, Parameter Store, CloudWatch, Cognito at this scale | a few dollars or less |
+| Item | Price | Per month, always on |
+|---|---|---|
+| EC2 t4g.small | $0.0212 an hour | about $15.50 |
+| The server's public IPv4 address | $0.005 an hour | about $3.65 |
+| EBS gp3: 20 GB system disk + 10 GB data disk | | about $3 (estimate) |
+| CloudFront, S3, ECR, Parameter Store, CloudWatch, Cognito at this scale | | a dollar or two (estimate) |
+| **Total** | | **about $22–24** |
 
-New accounts get starting credits that cover this for a while. To spend less:
+To spend less, stop the server when no one is using it (`aws ec2 stop-instances`). Stopped, you pay for the disks
+and the IP address, about $7 a month. The data disk keeps the database. Start it again with
+`aws ec2 start-instances`. Docker restarts the containers by itself.
 
-- **Stop the server and the database** when no one is using the app (EC2 console, or
-  `aws ec2 stop-instances` / `aws rds stop-db-instance`). Stopped, you pay only for disks and the IP address. A
-  stopped RDS database starts itself again after 7 days.
-- Run Postgres on the server instead of RDS (removes the RDS line, loses managed backups).
+**Free-plan accounts.** A new account on AWS's free plan has credits instead of the old 12-month free tier, and
+may be limited to its home region: every other region refuses EC2, Cognito and the rest. Find yours by
+checking which region `aws ec2 describe-vpcs --region <region>` works in, and set `region` in
+`terraform.tfvars`. `aws freetier get-account-plan-state --region us-east-1` shows the credits left and when the
+plan ends.
 
 ## First-time setup
 
@@ -91,18 +97,20 @@ hashicorp/tap/terraform`).
 
 ```mermaid
 flowchart TD
-    A["1. Sign the CLI in to AWS"] --> B["2. terraform.tfvars:<br/>your alert email"]
-    B --> C["3. terraform init, plan, apply<br/>(about 15 minutes, mostly RDS)"]
+    A["1. Sign the CLI in to AWS"] --> B["2. terraform.tfvars:<br/>region and alert email"]
+    B --> C["3. terraform init, plan, apply<br/>(about 5 minutes, mostly CloudFront)"]
     C --> D["4. GitHub repository variables<br/>from terraform output"]
     D --> E["5. Run the Deploy to AWS workflow"]
     E --> F["6. Open site_url, create an account"]
 ```
 
-1. **Sign the CLI in.** Don't use the root user's keys. Create an admin user in IAM Identity Center and run
-   `aws configure sso`, or create an IAM user with `AdministratorAccess` for Terraform and run `aws configure`.
-   Check with `aws sts get-caller-identity`.
-2. **Variables.** `cp infra/terraform.tfvars.example infra/terraform.tfvars` and set `alert_email`. The region
-   defaults to `ap-south-1` (Mumbai).
+1. **Sign the CLI in** with short-lived credentials, not stored access keys: `aws login --profile ragbench`
+   (AWS CLI 2.32 or later) opens the browser to sign in. Organizations using IAM Identity Center use
+   `aws configure sso` instead. Check with `aws sts get-caller-identity --profile ragbench`, and run the
+   Terraform commands with `AWS_PROFILE=ragbench`.
+2. **Variables.** `cp infra/terraform.tfvars.example infra/terraform.tfvars`, set `alert_email`, and set `region`
+   if yours is not `ap-south-1` (Mumbai). A free-plan account must use its home region (see
+   [What it costs](#what-it-costs)).
 3. **Create everything:**
 
    ```bash
@@ -111,6 +119,8 @@ flowchart TD
    terraform plan      # read what it will create
    terraform apply
    ```
+
+   AWS Budgets sends nothing on creation; its first email comes when a threshold is crossed.
 
    Terraform keeps its state in `infra/terraform.tfstate`. It contains the database passwords, so it is
    git-ignored: keep it safe and don't delete it, or Terraform loses track of what it created. To share it,
@@ -145,7 +155,7 @@ sequenceDiagram
         SSM->>EC2: run /opt/ragbench/deploy.sh
         EC2->>EC2: settings from Parameter Store into .env
         EC2->>ECR: docker compose pull
-        EC2->>EC2: python -m app.migrate, then compose up -d
+        EC2->>EC2: start db and redis, python -m app.migrate,<br/>then compose up -d
         EC2-->>GH: /health answered, Success
     and site job
         GH->>GH: build-site.sh with VITE_API_URL=/api
@@ -169,11 +179,14 @@ sequenceDiagram
 | See logs | CloudWatch → Log groups → `/ragbench/app`, one stream per container, or `aws logs tail /ragbench/app --follow` |
 | Restart the app | In a session: `cd /opt/ragbench && sudo docker compose --env-file compose.env restart` |
 | Change a setting | Edit it in `infra/settings.tf` and `terraform apply` (or in Parameter Store), then re-run the deploy |
-| Restore the database | RDS → Automated backups → restore to a point in time (makes a new instance; point `DATABASE_URL` at it) |
-| Upgrade Amazon Linux | The AMI is pinned after creation (`ignore_changes`); `terraform apply -replace=aws_instance.app` builds a fresh server, then re-run the deploy |
-| Tear everything down | Set `db_deletion_protection = false`, `terraform apply`, then `terraform destroy`. RDS leaves a final snapshot, and the documents bucket must be empty first. |
+| Back up now | In a session: `sudo /opt/ragbench/backup.sh`. List dumps with `aws s3 ls s3://$(terraform -chdir=infra output -raw backup_bucket)/postgres/` |
+| Restore the database | In a session: `aws s3 cp s3://<backup bucket>/postgres/<file>.dump /data/restore.dump`, then `cd /opt/ragbench && sudo docker compose --env-file compose.env stop api worker && sudo docker compose --env-file compose.env exec -T db pg_restore -U ragbench_admin -d ragbench --clean --if-exists < /data/restore.dump && sudo docker compose --env-file compose.env start api worker` |
+| Stop it to save money | `aws ec2 stop-instances --instance-ids <instance_id>`; `start-instances` brings it back with its data |
+| Upgrade Amazon Linux | The AMI is pinned after creation (`ignore_changes`); `terraform apply -replace=aws_instance.app` builds a fresh server that mounts the same data disk, then re-run the deploy |
+| Tear everything down | `terraform destroy`. The documents and backups buckets must be emptied first (`aws s3 rm s3://<bucket> --recursive`). The data disk is deleted too, so take a backup first if you want one. |
 
-The server keeps the downloaded models and Redis's data on Docker volumes, so restarts don't re-download.
+Postgres, Redis and the downloaded models live on the data disk at `/data`, so restarts and server replacements
+keep them.
 
 ## The website build
 

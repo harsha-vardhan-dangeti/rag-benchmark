@@ -8,6 +8,13 @@ resource "aws_budgets_budget" "monthly" {
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
 
+  # Count spending before credits. With credits included, a free-plan account's net cost stays at $0 and the
+  # alerts would never fire while the credits drain.
+  cost_types {
+    include_credit = false
+    include_refund = false
+  }
+
   notification {
     comparison_operator        = "GREATER_THAN"
     threshold                  = 80

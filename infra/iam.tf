@@ -1,6 +1,6 @@
 # Two identities, each with only what it needs:
-#   * the EC2 server's role: its documents bucket, its settings in Parameter Store, pulling images, logs,
-#     and Session Manager (shell access with no SSH keys or open port 22);
+#   * the EC2 server's role: its documents and backups buckets, its settings in Parameter Store, pulling
+#     images, logs, and Session Manager (shell access with no SSH keys or open port 22);
 #   * a role GitHub Actions assumes through OIDC: push images, publish the site, run the deploy script.
 #     No long-lived AWS keys are stored in GitHub.
 
@@ -34,6 +34,16 @@ data "aws_iam_policy_document" "app" {
     sid       = "Documents"
     actions   = ["s3:GetObject", "s3:PutObject"]
     resources = ["${aws_s3_bucket.documents.arn}/*"]
+  }
+  statement {
+    sid       = "Backups"
+    actions   = ["s3:PutObject", "s3:GetObject"]
+    resources = ["${aws_s3_bucket.backups.arn}/*"]
+  }
+  statement {
+    sid       = "ListBackups"
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.backups.arn]
   }
   statement {
     sid       = "Settings"

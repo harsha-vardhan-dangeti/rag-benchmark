@@ -13,8 +13,9 @@ output "instance_id" {
   value       = aws_instance.app.id
 }
 
-output "rds_endpoint" {
-  value = aws_db_instance.main.address
+output "backup_bucket" {
+  description = "Nightly pg_dump files (postgres/YYYY-MM-DD.dump), kept backup_retention_days."
+  value       = aws_s3_bucket.backups.id
 }
 
 output "github_variables" {

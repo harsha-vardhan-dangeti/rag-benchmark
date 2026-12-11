@@ -99,9 +99,9 @@ flowchart LR
 flowchart LR
     browser(["Browser"]) --> cf["CloudFront<br/>HTTPS"]
     cf -->|"/ and /projects"| s3[("S3: landing page<br/>and app.html")]
-    cf -->|"/api/*"| ec2["EC2: api, worker, redis<br/>(Docker Compose)"]
-    ec2 --> rds[("RDS Postgres 17")]
+    cf -->|"/api/*"| ec2["EC2: api, worker, Postgres, Redis<br/>(Docker Compose)"]
     ec2 --> docs[("S3: documents")]
+    ec2 -->|"nightly pg_dump"| bk[("S3: backups")]
     browser -->|"sign in"| cog["Cognito"]
 ```
 
@@ -224,7 +224,7 @@ Rules the layers follow:
 | `web/src/lib/progress.ts` | Works out which step of the journey a project is on and what to do next. |
 | `landing/index.html` | The static marketing page, served at `/`. |
 | `scripts/build-site.sh` | Builds the static site: landing page plus the app as `app.html`. |
-| `infra/` | Terraform for AWS: VPC, EC2, RDS, S3, CloudFront, Cognito, ECR, IAM, Parameter Store, Budgets. `infra/server/` holds the server's Compose file and deploy script. |
+| `infra/` | Terraform for AWS: VPC, EC2 with a data disk, S3, CloudFront, Cognito, ECR, IAM, Parameter Store, Budgets. `infra/server/` holds the server's Compose file, deploy script and backup script. |
 | `.github/workflows/deploy.yml` | Deploys the backend image and the site to AWS on every push to `main`. |
 | `.github/actions/rag-gate/` | The composite GitHub Action and its standard-library Python script. |
 | `data/` | The Kubernetes demo pages (CC BY 4.0) and the 81-question exam. |

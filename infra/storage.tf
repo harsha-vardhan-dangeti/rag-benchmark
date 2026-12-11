@@ -1,8 +1,25 @@
-# Two private buckets: uploaded documents (read and written by the server's role) and the built website
-# (read only by CloudFront, through Origin Access Control).
+# Three private buckets: uploaded documents (read and written by the server's role), nightly database dumps
+# (written by the server, expired after backup_retention_days), and the built website (read only by
+# CloudFront, through Origin Access Control).
 
 resource "aws_s3_bucket" "documents" {
   bucket_prefix = "${var.project}-documents-"
+}
+
+resource "aws_s3_bucket" "backups" {
+  bucket_prefix = "${var.project}-backups-"
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "backups" {
+  bucket = aws_s3_bucket.backups.id
+  rule {
+    id     = "expire-old-dumps"
+    status = "Enabled"
+    filter {}
+    expiration {
+      days = var.backup_retention_days
+    }
+  }
 }
 
 resource "aws_s3_bucket" "site" {
@@ -11,7 +28,7 @@ resource "aws_s3_bucket" "site" {
 }
 
 resource "aws_s3_bucket_public_access_block" "all" {
-  for_each                = { documents = aws_s3_bucket.documents.id, site = aws_s3_bucket.site.id }
+  for_each                = { documents = aws_s3_bucket.documents.id, backups = aws_s3_bucket.backups.id, site = aws_s3_bucket.site.id }
   bucket                  = each.value
   block_public_acls       = true
   block_public_policy     = true
@@ -20,15 +37,16 @@ resource "aws_s3_bucket_public_access_block" "all" {
 }
 
 resource "aws_s3_bucket_ownership_controls" "all" {
-  for_each = { documents = aws_s3_bucket.documents.id, site = aws_s3_bucket.site.id }
+  for_each = { documents = aws_s3_bucket.documents.id, backups = aws_s3_bucket.backups.id, site = aws_s3_bucket.site.id }
   bucket   = each.value
   rule {
     object_ownership = "BucketOwnerEnforced"
   }
 }
 
-resource "aws_s3_bucket_server_side_encryption_configuration" "documents" {
-  bucket = aws_s3_bucket.documents.id
+resource "aws_s3_bucket_server_side_encryption_configuration" "private" {
+  for_each = { documents = aws_s3_bucket.documents.id, backups = aws_s3_bucket.backups.id }
+  bucket   = each.value
   rule {
     apply_server_side_encryption_by_default {
       sse_algorithm = "AES256"
