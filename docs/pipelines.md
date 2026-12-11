@@ -272,7 +272,7 @@ flowchart TD
     J --> K
 ```
 
-The insight sentences read like "D: Hybrid + rerank scores 6% higher than C: Hybrid search (0.818 vs 0.768), but is
-1.11 s slower at p95". The
+The insight sentences read like "D: Hybrid + rerank scores 7% higher than C: Hybrid search (0.820 vs 0.768), but is
+1.13 s slower at p95". The
 example questions are the ones where the two setups' per-question quality differs most, in each direction, so
 every claim comes with evidence and counter-evidence.

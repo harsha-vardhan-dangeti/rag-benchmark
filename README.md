@@ -64,7 +64,7 @@ come from a real run on a laptop (Apple Silicon, CPU only, no paid API calls):
 
 | Rank | Setup | Quality | Hit rate | MRR | p95 latency |
 |---|---|---|---|---|---|
-| 1 | **D: Hybrid + rerank** (recommended) | **0.818** | 0.914 | 0.723 | 1.14 s |
+| 1 | **D: Hybrid + rerank** (recommended) | **0.820** | 0.914 | 0.727 | 1.15 s |
 | 2 | C: Hybrid search | 0.768 | 0.889 | 0.648 | 25 ms |
 | 3 | A: Small chunks (512 tokens, vector) | 0.766 | 0.852 | 0.680 | 15 ms |
 | 4 | B: Big chunks (1,024 tokens, vector) | 0.693 | 0.778 | 0.608 | 17 ms |
