@@ -1,0 +1,45 @@
+# The app on the EC2 server. deploy.sh writes .env (settings from SSM Parameter Store) and sets IMAGE.
+# Postgres is RDS; uploaded files are in S3; logs go to CloudWatch.
+x-app: &app
+  image: ${IMAGE}
+  env_file: [.env]
+  environment:
+    MODEL_CACHE_DIR: /data/models
+    STORAGE_DIR: /data/storage
+    REDIS_URL: redis://redis:6379/0
+  volumes: [appdata:/data]
+  restart: unless-stopped
+  logging:
+    driver: awslogs
+    options:
+      awslogs-region: ${AWS_REGION}
+      awslogs-group: ${LOG_GROUP}
+      tag: "{{.Name}}"
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  api:
+    <<: *app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8100", "--workers", "2"]
+    ports: ["80:8100"]
+    depends_on:
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.workers.run", "all"]
+    depends_on:
+      redis: { condition: service_healthy }
+
+volumes:
+  appdata:
+  redisdata:

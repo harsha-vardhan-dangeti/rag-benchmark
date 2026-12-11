@@ -1,6 +1,7 @@
 #!/bin/sh
-# Builds the static site Vercel serves: the landing page at / and the web app at /projects, /settings and /login.
-# The app still talks to the API at VITE_API_URL (http://localhost:8100 unless set in Vercel's settings).
+# Builds the static site: the landing page at / (index.html) and the web app at /projects, /settings and /login
+# (app.html). On AWS, CloudFront serves it from S3 (infra/functions/site-router.js maps the app's routes to
+# app.html) and the deploy workflow sets VITE_API_URL=/api. Without it the app calls http://localhost:8100.
 set -eu
 cd "$(dirname "$0")/.."
 npm --prefix web run build

@@ -14,8 +14,8 @@ Configuration (copy `.env.example` to `.env.local`):
 | Variable | Default | |
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:8100` | The FastAPI server |
-| `VITE_SUPABASE_URL` | empty | With the anon key, turns on Supabase sign-in |
-| `VITE_SUPABASE_ANON_KEY` | empty | Leave both empty to use the API's dev mode |
+| `VITE_COGNITO_REGION` | empty | With the client id, turns on sign-in with Amazon Cognito |
+| `VITE_COGNITO_CLIENT_ID` | empty | Leave both empty to use the API's dev mode |
 
 API types are generated, never written by hand: `src/api/schema.d.ts` comes from the backend's OpenAPI schema,
 and every hook in `src/api/hooks.ts` is typed from it.

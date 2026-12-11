@@ -2,7 +2,7 @@ import { Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useApiTokens, useMe, useProjects, useSettings, useSettingsActions, useTokenActions } from '@/api/hooks'
 import { useLocation } from 'react-router'
-import { API_URL } from '@/api/client'
+import { API_BASE } from '@/api/client'
 import { ErrorNote, Loading, Panel } from '@/components/bits'
 import { Explain, Term } from '@/components/Term'
 import { Button } from '@/components/ui/button'
@@ -149,7 +149,7 @@ jobs:
     steps:
       - uses: your-org/rag-benchmark/.github/actions/rag-gate@main
         with:
-          api-url: ${API_URL}
+          api-url: ${API_BASE}
           project-id: ${fresh?.project_id ?? chosen}
           api-token: \${{ secrets.RAG_BENCHMARK_TOKEN }}`
 

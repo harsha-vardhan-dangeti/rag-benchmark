@@ -6,7 +6,9 @@ import sys
 from pathlib import Path
 
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 
+from app.config import get_settings
 from app.db import admin_engine
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / "migrations"
@@ -27,9 +29,20 @@ def migrate(verbose: bool = True) -> list[str]:
             applied.append(path.name)
             if verbose:
                 print(f"applied {path.name}")
+        _sync_app_role_password(conn)
     if verbose and not applied:
         print("database is up to date")
     return applied
+
+
+def _sync_app_role_password(conn) -> None:
+    """001_init.sql creates rag_app with a placeholder password. Give it the password in DATABASE_URL,
+    so a production database (RDS) never keeps the placeholder."""
+    url = make_url(get_settings().database_url)
+    if url.username == "rag_app" and url.password and url.password != "rag_app":
+        conn.connection.driver_connection.execute(
+            "ALTER ROLE rag_app PASSWORD " + conn.connection.driver_connection.execute(
+                "SELECT quote_literal(%s)", (url.password,)).fetchone()[0])
 
 
 if __name__ == "__main__":

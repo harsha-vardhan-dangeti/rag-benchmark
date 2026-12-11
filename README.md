@@ -177,7 +177,7 @@ lowest-scoring questions.
   hybrid, and an optional cross-encoder reranker.
 - **Models** (`backend/app/llm/adapter.py`): one adapter for OpenAI and local models, with token counting and
   prices, so every run reports its cost.
-- **Auth**: Supabase JWTs for the web app, project-scoped API tokens (`rbk_…`, stored hashed) for CI, and a
+- **Auth**: Amazon Cognito ID tokens for the web app, project-scoped API tokens (`rbk_…`, stored hashed) for CI, and a
   dev mode with no sign-in for local use.
 
 ### How answers are scored
@@ -220,8 +220,8 @@ What's built and what isn't:
 - Google Drive folders are not supported yet; upload files or link a public GitHub folder.
 - The LLM judge, LLM drafting and OpenAI answering are tested against a fake model, not against the OpenAI API.
   The numbers above are from offline mode.
-- Supabase sign-in and Supabase Storage are implemented but have not been run against a live Supabase project;
-  local development uses dev mode and disk storage.
+- The AWS deployment (`infra/`: Terraform for CloudFront, S3, EC2, RDS, Cognito and more) is written and validated,
+  but not yet applied to a real AWS account. Local development uses dev mode and disk storage.
 - Pricing tiers on the landing page are a sketch. There are no payments.
 
 ---
@@ -249,7 +249,9 @@ web/                React app (Vite, TanStack Query, Tailwind, Recharts)
 landing/            static landing page
 data/               Kubernetes demo documents and exam (CC BY 4.0)
 docs/               developer documentation and diagrams
+infra/              Terraform for AWS, and the server's Compose file and deploy script
 .github/actions/    the rag-gate GitHub Action
+.github/workflows/  the GitHub check example and the AWS deploy
 ```
 
 ## Development
@@ -265,13 +267,13 @@ Configuration lives in `.env` (see [`.env.example`](.env.example)) and `web/.env
 (see [`web/.env.example`](web/.env.example)). Outside dev mode the API refuses to start without a real
 `APP_SECRET`, because it encrypts the OpenAI keys teams bring.
 
-### Hosting the site on Vercel
+### Deploying to AWS
 
-`vercel.json` builds a static site with [`scripts/build-site.sh`](scripts/build-site.sh): the landing page at `/`
-and the web app at `/projects`. Only the website is hosted. The app calls the API at `VITE_API_URL`
-(`http://localhost:8100` by default), so add the site's address to `CORS_ORIGINS` in `.env` and keep the API
-running. To make it work for other people, host the API, worker, Postgres with pgvector and Redis somewhere public
-and set `VITE_API_URL` in the Vercel project's settings.
+[`infra/`](infra) is Terraform for the whole production setup: CloudFront in front of an S3 site and an EC2 server
+(API, worker and Redis in Docker), RDS PostgreSQL with pgvector, S3 for uploads, Cognito for sign-in, ECR, IAM
+roles, Parameter Store and a budget alert. [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) deploys
+every push to `main`, signing in to AWS with OIDC. Steps, costs and day-to-day tasks are in
+[docs/deployment.md](docs/deployment.md).
 
 ## Credits
 

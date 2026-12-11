@@ -27,8 +27,8 @@ Configuration is read at build time from `web/.env.local` (see `web/.env.example
 | Variable | Default | Meaning |
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:8100` | Where the API is. |
-| `VITE_SUPABASE_URL` | empty | Set both Supabase values to turn on sign-in. Empty means dev mode. |
-| `VITE_SUPABASE_ANON_KEY` | empty | |
+| `VITE_COGNITO_REGION` | empty | Set both Cognito values to turn on sign-in. Empty means dev mode. |
+| `VITE_COGNITO_CLIENT_ID` | empty | The user pool's web app client (`terraform output github_variables`) |
 
 The API must list the app's origin in `CORS_ORIGINS`.
 
@@ -132,12 +132,27 @@ itself, keeping folder paths from `webkitRelativePath`.
 
 ## Sign-in
 
-`auth/supabase.ts` creates a Supabase client only when both `VITE_SUPABASE_*` values are set.
+`auth/cognito.ts` talks to Amazon Cognito's public API directly with `fetch` (no SDK). Sign-in is on only when
+both `VITE_COGNITO_*` values are set.
 
 - **Dev mode** (not set): `RequireAuth` lets everyone in, and no `Authorization` header is sent. The API must be
   in `AUTH_MODE=dev`.
-- **Supabase mode**: `RequireAuth` sends signed-out users to `/login`, and `client.ts` adds the session's access
-  token to every request. The API verifies it (see [Auth and security](auth-and-security.md)).
+- **Cognito mode**: `RequireAuth` sends signed-out users to `/login`, and `client.ts` adds the ID token to every
+  request, refreshing it first when it is about to expire. The API verifies it (see
+  [Auth and security](auth-and-security.md)).
+
+```mermaid
+stateDiagram-v2
+    [*] --> SignIn: /login
+    SignIn --> CreateAccount: New here?
+    CreateAccount --> Confirm: SignUp, Cognito emails a code
+    SignIn --> Confirm: account not confirmed yet
+    Confirm --> Confirm: Send a new code
+    Confirm --> SignedIn: ConfirmSignUp, then InitiateAuth
+    SignIn --> SignedIn: InitiateAuth (USER_PASSWORD_AUTH)
+    SignedIn --> SignedIn: refresh the ID token (REFRESH_TOKEN_AUTH)
+    SignedIn --> [*]: Sign out (RevokeToken)
+```
 
 ## Look and feel
 
@@ -170,7 +185,7 @@ web/src/
     client.ts           openapi-fetch client, auth header, unwrap(), uploadFiles()
     hooks.ts            every query and mutation, with polling
     schema.d.ts         generated; do not edit
-  auth/                 Supabase client, RequireAuth
+  auth/                 Cognito sign-in (cognito.ts), RequireAuth
   components/
     Shell.tsx           header and outlet
     Intro.tsx           first-open tour

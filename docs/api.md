@@ -20,7 +20,7 @@ asynchronous, and the rules each endpoint enforces.
 | Token | Who uses it | Can reach |
 |---|---|---|
 | none | anyone, when `AUTH_MODE=dev` | everything, as the dev user in their personal org |
-| Supabase JWT | the web app, when `AUTH_MODE=supabase` | everything in the user's org |
+| Cognito ID token | the web app, when `AUTH_MODE=cognito` | everything in the user's org |
 | `rbk_…` API token | CI | only the project it was created for; never `/settings` or `POST /projects` |
 
 `X-Org-Id: <uuid>` selects an org when a user belongs to several. Without it, the user's oldest membership is

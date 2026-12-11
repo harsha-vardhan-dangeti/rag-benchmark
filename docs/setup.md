@@ -9,7 +9,7 @@ your machine and needs no API key.
 - [Ports and processes](#ports-and-processes)
 - [Optional: OpenAI](#optional-openai)
 - [Optional: everything in Docker](#optional-everything-in-docker)
-- [Optional: Supabase sign-in](#optional-supabase-sign-in)
+- [Optional: sign-in with Cognito](#optional-sign-in-with-cognito)
 - [Day-to-day commands](#day-to-day-commands)
 - [Troubleshooting](#troubleshooting)
 
@@ -135,16 +135,19 @@ make down    # stop
 
 The API container applies migrations on start. Its files live in the `appdata` volume, not `.data/`.
 
-## Optional: Supabase sign-in
+## Optional: sign-in with Cognito
 
-1. Create a Supabase project. Note its URL and anon key.
-2. In `.env`: `AUTH_MODE=supabase`, `SUPABASE_URL=https://<ref>.supabase.co`, and an `APP_SECRET` of 32 or more
-   random characters (`python -c "import secrets; print(secrets.token_urlsafe(32))"`).
-3. In `web/.env.local`: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-4. Restart the API and the web app. Signed-out visitors now see `/login`; each new user gets their own org.
+Local development normally runs without sign-in. To try the real sign-in against the AWS user pool (after
+[First-time setup](deployment.md#first-time-setup) has created it):
 
-This path is implemented but has not been tested against a live Supabase project; expect to debug it the first
-time.
+1. In `.env`: `AUTH_MODE=cognito`, `AWS_REGION`, `COGNITO_USER_POOL_ID` and `COGNITO_CLIENT_ID` (from
+   `terraform output` and the Cognito console), and an `APP_SECRET` of 32 or more random characters
+   (`python -c "import secrets; print(secrets.token_urlsafe(32))"`).
+2. In `web/.env.local`: `VITE_COGNITO_REGION` and `VITE_COGNITO_CLIENT_ID`.
+3. Restart the API and the web app. Signed-out visitors now see `/login`; each new user gets their own org.
+
+To store uploads in S3 locally too, set `STORAGE_BACKEND=s3` and `S3_BUCKET`, and sign the AWS CLI in
+(`AWS_PROFILE`) with access to that bucket.
 
 ## Day-to-day commands
 

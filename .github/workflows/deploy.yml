@@ -1,0 +1,94 @@
+# Deploys to AWS on every push to main: the backend image to the EC2 server, the site to S3 + CloudFront.
+# It signs in to AWS with OIDC (no stored AWS keys) as the role infra/iam.tf creates, which trusts only
+# pushes to main of this repository. Until the repository variables below exist, both jobs are skipped.
+# Set them from `terraform output github_variables` (Settings > Secrets and variables > Actions > Variables).
+name: Deploy to AWS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write # to request the OIDC token AWS trusts
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false # never stop a deploy halfway
+
+jobs:
+  backend:
+    if: vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-24.04-arm # the server is Graviton (arm64), so build natively
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push the image
+        id: image
+        run: |
+          image="${{ vars.ECR_REPOSITORY }}:${GITHUB_SHA::12}"
+          docker build -t "$image" backend
+          docker push "$image"
+          echo "uri=$image" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy on the server (migrate, then restart)
+        run: |
+          id=$(aws ssm send-command \
+            --instance-ids "${{ vars.INSTANCE_ID }}" \
+            --document-name AWS-RunShellScript \
+            --comment "deploy ${GITHUB_SHA::12}" \
+            --parameters 'commands=["/opt/ragbench/deploy.sh ${{ steps.image.outputs.uri }}"],executionTimeout=["900"]' \
+            --query Command.CommandId --output text)
+          echo "SSM command $id"
+          for _ in $(seq 1 90); do
+            status=$(aws ssm get-command-invocation --command-id "$id" --instance-id "${{ vars.INSTANCE_ID }}" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in Pending|InProgress|Delayed) sleep 10 ;; *) break ;; esac
+          done
+          aws ssm get-command-invocation --command-id "$id" --instance-id "${{ vars.INSTANCE_ID }}" \
+            --query '[StandardOutputContent, StandardErrorContent]' --output text
+          echo "Status: $status"
+          test "$status" = Success
+
+  site:
+    if: vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build the site
+        env:
+          VITE_API_URL: /api # same CloudFront address as the site
+          VITE_COGNITO_REGION: ${{ vars.AWS_REGION }}
+          VITE_COGNITO_CLIENT_ID: ${{ vars.COGNITO_CLIENT_ID }}
+        run: |
+          npm --prefix web ci
+          sh scripts/build-site.sh
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Upload to S3 and refresh CloudFront
+        run: |
+          # Hashed assets never change, so browsers may keep them a year; HTML is always revalidated.
+          aws s3 sync site/ "s3://${{ vars.SITE_BUCKET }}/" --delete --exclude "*.html" \
+            --cache-control "public, max-age=31536000, immutable"
+          aws s3 sync site/ "s3://${{ vars.SITE_BUCKET }}/" --delete --exclude "*" --include "*.html" \
+            --cache-control "no-cache"
+          aws cloudfront create-invalidation --distribution-id "${{ vars.DISTRIBUTION_ID }}" --paths "/*"

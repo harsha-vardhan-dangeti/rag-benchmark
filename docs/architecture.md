@@ -29,13 +29,13 @@ flowchart TB
         workers["Workers<br/>RQ: ingest, eval"]
         db[("Postgres 17<br/>+ pgvector")]
         redis[("Redis<br/>job queues")]
-        store[("File storage<br/>disk or Supabase")]
+        store[("File storage<br/>disk or S3")]
     end
 
     openai["OpenAI API<br/>(optional)"]
     hf["Hugging Face<br/>model downloads"]
     gh["GitHub<br/>public repos"]
-    supa["Supabase Auth<br/>(optional)"]
+    supa["Amazon Cognito<br/>(sign-in, optional)"]
 
     user --> web
     web -->|"JSON over HTTPS"| api
@@ -50,7 +50,7 @@ flowchart TB
     workers -->|"first use"| hf
     workers -->|"fetch files"| gh
     web -->|"sign in"| supa
-    api -->|"verify JWT (JWKS)"| supa
+    api -->|"verify ID token (JWKS)"| supa
 ```
 
 With no OpenAI key, nothing leaves the machine except the one-time download of the two local models.
@@ -97,12 +97,16 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    browser(["Browser"]) --> vercel["Vercel static site<br/>/ = landing page<br/>/projects = app.html"]
-    browser -->|"VITE_API_URL<br/>(localhost:8100 today)"| api3["API on the developer's Mac<br/>CORS allows the Vercel origin"]
+    browser(["Browser"]) --> cf["CloudFront<br/>HTTPS"]
+    cf -->|"/ and /projects"| s3[("S3: landing page<br/>and app.html")]
+    cf -->|"/api/*"| ec2["EC2: api, worker, redis<br/>(Docker Compose)"]
+    ec2 --> rds[("RDS Postgres 17")]
+    ec2 --> docs[("S3: documents")]
+    browser -->|"sign in"| cog["Cognito"]
 ```
 
-The hosted site at `rag-benchmark-chi.vercel.app` is static. The app part works only for someone whose machine
-runs the API, because the browser calls `VITE_API_URL`, which defaults to `http://localhost:8100`.
+In production on AWS ([`infra/`](../infra)), one CloudFront address serves the site from S3 and forwards `/api/*`
+to the EC2 server, so the browser calls `/api` on the same origin. See [Deployment](deployment.md#the-aws-architecture).
 
 ## Backend layers
 
@@ -188,11 +192,11 @@ Rules the layers follow:
 | `backend/app/config.py` | `Settings` read from `.env`. Refuses to start outside dev mode without a real `APP_SECRET`. |
 | `backend/app/db.py` | Two SQLAlchemy engines (app role and admin role), `tenant_tx`, query helpers, `vec_literal`. |
 | `backend/app/migrate.py` | Applies `backend/migrations/*.sql` in order under an advisory lock; records them in `schema_migrations`. |
-| `backend/app/auth.py` | Resolves the caller to a `Principal` from a Supabase JWT, a `rbk_` API token, or dev mode. |
+| `backend/app/auth.py` | Resolves the caller to a `Principal` from a Cognito ID token, a `rbk_` API token, or dev mode. |
 | `backend/app/jobqueue.py` | RQ queues `ingest` and `eval`; `enqueue` (or inline with `INLINE_JOBS=true`); `jobs` table rows. |
 | `backend/app/limits.py` | The monthly token limit: tokens used this UTC month, and whether the limit is used up. |
 | `backend/app/keys.py` | Fernet encryption of bring-your-own OpenAI keys; `llm_for_org` picks the org's key or the server's. |
-| `backend/app/storage.py` | Raw file storage: `LocalStorage` (disk) or `SupabaseStorage`; object keys are `org/set/hash-name`. |
+| `backend/app/storage.py` | Raw file storage: `LocalStorage` (disk) or `S3Storage`; object keys are `org/set/hash-name`. |
 | `backend/app/sources.py` | Lists and downloads a public GitHub folder, then hands off to ingestion. |
 | `backend/app/presets.py` | The four standard setups A–D, added to every new project. |
 | `backend/app/demo.py` | Creates the Kubernetes example project from `data/` (used by `POST /demo` and `make demo`). |
@@ -218,8 +222,10 @@ Rules the layers follow:
 | `web/src/api/` | Typed API client (`client.ts`), query hooks with polling (`hooks.ts`), generated `schema.d.ts`. |
 | `web/src/pages/` | One component per screen. See [Web app](web-app.md). |
 | `web/src/lib/progress.ts` | Works out which step of the journey a project is on and what to do next. |
-| `landing/index.html` | The static marketing page, served at `/` on Vercel. |
-| `scripts/build-site.sh` | Builds the Vercel site: landing page plus the app as `app.html`. |
+| `landing/index.html` | The static marketing page, served at `/`. |
+| `scripts/build-site.sh` | Builds the static site: landing page plus the app as `app.html`. |
+| `infra/` | Terraform for AWS: VPC, EC2, RDS, S3, CloudFront, Cognito, ECR, IAM, Parameter Store, Budgets. `infra/server/` holds the server's Compose file and deploy script. |
+| `.github/workflows/deploy.yml` | Deploys the backend image and the site to AWS on every push to `main`. |
 | `.github/actions/rag-gate/` | The composite GitHub Action and its standard-library Python script. |
 | `data/` | The Kubernetes demo pages (CC BY 4.0) and the 81-question exam. |
 
@@ -329,7 +335,9 @@ The scoreboard reports cost in rupees using `USD_TO_INR` (default 84).
 These are true of the code today. Each is a place to be careful, not a hidden feature.
 
 - Google Drive is not a document source. Upload files or link a public GitHub folder.
-- Supabase sign-in and Supabase Storage are implemented but have not been run against a live Supabase project.
+- The AWS setup in `infra/` passes `terraform validate`, and the Cognito and S3 code is tested against fakes
+  (a locally signed token, and moto). It has not yet been applied to a real AWS account.
 - The LLM judge, drafting and OpenAI answering are tested against a fake client, not the OpenAI API.
 - Migrations only go forward. There is no down-migration; schema changes are new numbered `.sql` files.
-- The hosted Vercel site has no public API behind it (see [Deployment](deployment.md#making-the-hosted-app-work-for-everyone)).
+- Until the AWS stack is applied, the old Vercel site is still live and has no public API behind it (see
+  [Deployment](deployment.md#moving-off-vercel)).

@@ -1,14 +1,18 @@
 import createClient from 'openapi-fetch'
 import type { components, paths } from './schema'
-import { getAccessToken } from '@/auth/supabase'
+import { getIdToken } from '@/auth/cognito'
 
+/** Where the API is. On AWS the site and the API share one CloudFront address, so the build sets this to "/api". */
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8100'
+
+/** API_URL as a full address, for text people copy elsewhere (the GitHub workflow, error messages). */
+export const API_BASE = new URL(API_URL, window.location.origin).href.replace(/\/$/, '')
 
 export const api = createClient<paths>({ baseUrl: API_URL })
 
 api.use({
   async onRequest({ request }) {
-    const token = await getAccessToken()
+    const token = await getIdToken()
     if (token) request.headers.set('Authorization', `Bearer ${token}`)
     return request
   },
@@ -59,7 +63,7 @@ export async function uploadFiles(path: string, files: File[], fields: Record<st
   for (const [k, v] of Object.entries(fields)) form.append(k, v)
   for (const f of files) form.append('files', f, (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name)
   const headers: Record<string, string> = {}
-  const token = await getAccessToken()
+  const token = await getIdToken()
   if (token) headers.Authorization = `Bearer ${token}`
   const response = await fetch(`${API_URL}${path}`, { method: 'POST', body: form, headers })
   const body = await response.json().catch(() => undefined)

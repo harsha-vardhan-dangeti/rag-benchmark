@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+alert_email = "you@example.com"
+
+# Optional overrides:
+# region             = "ap-south-1"
+# monthly_budget_usd = 40
+# instance_type      = "t4g.medium"

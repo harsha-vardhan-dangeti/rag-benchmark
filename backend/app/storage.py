@@ -1,11 +1,9 @@
-"""Object storage for raw uploaded files: local disk by default, Supabase Storage in production."""
+"""Object storage for raw uploaded files: local disk by default, Amazon S3 in production."""
 
 from __future__ import annotations
 
 import hashlib
 from pathlib import Path
-
-import httpx
 
 from app.config import get_settings
 
@@ -28,26 +26,28 @@ class LocalStorage:
         return (self.root / key).read_bytes()
 
 
-class SupabaseStorage:
-    def __init__(self, url: str, service_key: str, bucket: str):
-        self.base = f"{url.rstrip('/')}/storage/v1/object/{bucket}"
-        self.headers = {"Authorization": f"Bearer {service_key}", "apikey": service_key}
+class S3Storage:
+    """Raw files in a private S3 bucket. boto3 finds credentials itself: on EC2 from the instance
+    role, locally from AWS_PROFILE or the AWS_* environment variables."""
+
+    def __init__(self, bucket: str, region: str):
+        import boto3
+
+        self.bucket = bucket
+        self.client = boto3.client("s3", region_name=region)
 
     def put(self, key: str, data: bytes) -> str:
-        r = httpx.post(f"{self.base}/{key}", content=data, headers={**self.headers, "x-upsert": "true"}, timeout=60)
-        r.raise_for_status()
+        self.client.put_object(Bucket=self.bucket, Key=key, Body=data, ServerSideEncryption="AES256")
         return key
 
     def get(self, key: str) -> bytes:
-        r = httpx.get(f"{self.base}/{key}", headers=self.headers, timeout=60)
-        r.raise_for_status()
-        return r.content
+        return self.client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
 
 
 def get_storage():
     s = get_settings()
-    if s.storage_backend == "supabase":
-        return SupabaseStorage(s.supabase_url, s.supabase_service_key, s.supabase_bucket)
+    if s.storage_backend == "s3":
+        return S3Storage(s.s3_bucket, s.aws_region)
     return LocalStorage(s.storage_dir)
 
 

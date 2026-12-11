@@ -1,7 +1,8 @@
 import { Settings, LogOut } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router'
+import { API_BASE } from '@/api/client'
 import { useMe } from '@/api/hooks'
-import { supabase } from '@/auth/supabase'
+import { authEnabled, signOut } from '@/auth/cognito'
 import { TargetMark } from './bits'
 import { HelpButton } from './Help'
 import { Intro } from './Intro'
@@ -41,11 +42,11 @@ export function Shell() {
             <NavLink to="/settings" className="rounded p-1.5 text-white/70 hover:text-white" aria-label="Settings">
               <Settings size={18} />
             </NavLink>
-            {supabase && (
+            {authEnabled && (
               <button
                 className="cursor-pointer rounded p-1.5 text-white/70 hover:text-white"
                 aria-label="Sign out"
-                onClick={() => supabase!.auth.signOut()}
+                onClick={() => signOut()}
               >
                 <LogOut size={18} />
               </button>
@@ -56,7 +57,7 @@ export function Shell() {
       <main className="mx-auto max-w-7xl px-5 pb-20 pt-8">
         {me.error && (
           <p className="mb-6 rounded-md bg-fail-soft px-3 py-2 text-sm text-fail">
-            The app can't reach its server at {import.meta.env.VITE_API_URL ?? 'http://localhost:8100'}. Start it with{' '}
+            The app can't reach its server at {API_BASE}. Start it with{' '}
             <code>make api</code> in a terminal, then reload this page.
           </p>
         )}

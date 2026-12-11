@@ -1,7 +1,7 @@
 """Who is calling, and which org's rows they may see.
 
-  * Web app: a Supabase JWT in `Authorization: Bearer <jwt>` (AUTH_MODE=supabase), or no
-    header at all in local dev (AUTH_MODE=dev), where everyone is the dev user.
+  * Web app: an Amazon Cognito ID token in `Authorization: Bearer <jwt>` (AUTH_MODE=cognito), or
+    no header at all in local dev (AUTH_MODE=dev), where everyone is the dev user.
   * CI: a project-scoped API token `Authorization: Bearer rbk_...`. It can only reach its project.
 """
 
@@ -67,18 +67,19 @@ def _jwks_client(url: str):
     return jwt.PyJWKClient(url)
 
 
-def _verify_supabase(token: str) -> dict:
+def _verify_cognito(token: str) -> dict:
+    """Check a Cognito ID token: signed by the user pool's key (RS256, from its public JWKS), issued
+    by that pool, for this app client, not expired, and an ID token rather than an access token."""
     s = get_settings()
     try:
-        header = jwt.get_unverified_header(token)
-        if header.get("alg") == "HS256":
-            if not s.supabase_jwt_secret:
-                raise HTTPException(status.HTTP_401_UNAUTHORIZED, "SUPABASE_JWT_SECRET is not configured.")
-            return jwt.decode(token, s.supabase_jwt_secret, algorithms=["HS256"], audience="authenticated")
-        key = _jwks_client(f"{s.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json").get_signing_key_from_jwt(token)
-        return jwt.decode(token, key.key, algorithms=[header.get("alg", "RS256")], audience="authenticated")
+        key = _jwks_client(f"{s.cognito_issuer}/.well-known/jwks.json").get_signing_key_from_jwt(token)
+        claims = jwt.decode(token, key.key, algorithms=["RS256"], audience=s.cognito_client_id,
+                            issuer=s.cognito_issuer, options={"require": ["exp", "iat", "sub", "aud", "iss"]})
     except jwt.PyJWTError as e:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, f"Invalid session: {e}") from e
+    if claims.get("token_use") != "id":
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid session: send the ID token, not the access token.")
+    return claims
 
 
 def get_principal(
@@ -103,7 +104,7 @@ def get_principal(
 
     if not token:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in required.")
-    claims = _verify_supabase(token)
+    claims = _verify_cognito(token)
     org_id, role = _ensure_membership(claims["sub"], claims.get("email"), x_org_id)
     return Principal(org_id=org_id, user_id=claims["sub"], email=claims.get("email"), role=role)
 
