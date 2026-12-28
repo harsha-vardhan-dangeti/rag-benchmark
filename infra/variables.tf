@@ -22,6 +22,12 @@ variable "github_repo" {
   default     = "harsha-vardhan-dangeti/rag-benchmark"
 }
 
+variable "github_oidc_subject_prefix" {
+  description = "GitHub's immutable OIDC subject prefix for the repository (repo:OWNER@OWNER_ID/REPO@REPO_ID), shown by `gh api repos/OWNER/REPO/actions/oidc/customization/sub` as sub_claim_prefix. Empty to accept only the name form."
+  type        = string
+  default     = "repo:harsha-vardhan-dangeti@79377462/rag-benchmark@1491140549"
+}
+
 variable "alert_email" {
   description = "Where AWS Budgets sends spending alerts."
   type        = string

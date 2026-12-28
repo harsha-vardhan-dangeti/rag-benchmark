@@ -100,7 +100,12 @@ data "aws_iam_policy_document" "github_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:ref:refs/heads/main"] # only pushes to main can deploy
+      # Only pushes to main can deploy. GitHub sends either the name form or, for repositories that use
+      # immutable subjects, the form with owner and repository IDs; accept both.
+      values = compact([
+        "repo:${var.github_repo}:ref:refs/heads/main",
+        var.github_oidc_subject_prefix == "" ? "" : "${var.github_oidc_subject_prefix}:ref:refs/heads/main",
+      ])
     }
   }
 }
