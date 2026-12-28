@@ -10,6 +10,12 @@ variable "region" {
   default     = "ap-south-1"
 }
 
+variable "allowed_account_ids" {
+  description = "AWS account IDs Terraform may change. Set it so a CLI signed in to the wrong account fails instead of creating resources there. null allows any account."
+  type        = list(string)
+  default     = null
+}
+
 variable "github_repo" {
   description = "owner/name of the GitHub repository allowed to deploy (through OIDC, from the main branch)."
   type        = string
