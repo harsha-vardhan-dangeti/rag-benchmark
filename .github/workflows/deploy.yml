@@ -35,7 +35,9 @@ jobs:
         id: image
         run: |
           image="${{ vars.ECR_REPOSITORY }}:${GITHUB_SHA::12}"
-          docker build -t "$image" backend
+          docker build --build-context data=data -t "$image" backend
+          # The example project (POST /demo) needs data/ inside the image; fail here rather than in the app.
+          docker run --rm "$image" python -c "from app import demo; assert demo.available(), 'example data missing'"
           docker push "$image"
           echo "uri=$image" >> "$GITHUB_OUTPUT"
 

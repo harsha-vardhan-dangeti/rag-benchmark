@@ -30,7 +30,9 @@ services:
 
   api:
     profiles: ["app"]
-    build: ./backend
+    build:
+      context: ./backend
+      additional_contexts: { data: ./data } # the example project's files (Dockerfile)
     command: ["sh", "-c", "python -m app.migrate && uvicorn app.main:app --host 0.0.0.0 --port 8100"]
     env_file: [{ path: .env, required: false }]
     environment:
@@ -47,7 +49,9 @@ services:
 
   ingest-worker:
     profiles: ["app"]
-    build: ./backend
+    build:
+      context: ./backend
+      additional_contexts: { data: ./data } # the example project's files (Dockerfile)
     command: ["python", "-m", "app.workers.run", "ingest"]
     env_file: [{ path: .env, required: false }]
     environment:
@@ -61,7 +65,9 @@ services:
 
   eval-worker:
     profiles: ["app"]
-    build: ./backend
+    build:
+      context: ./backend
+      additional_contexts: { data: ./data } # the example project's files (Dockerfile)
     command: ["python", "-m", "app.workers.run", "eval"]
     env_file: [{ path: .env, required: false }]
     environment:

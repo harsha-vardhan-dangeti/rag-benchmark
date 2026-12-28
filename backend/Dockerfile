@@ -22,6 +22,11 @@ COPY migrations ./migrations
 COPY scripts ./scripts
 RUN uv sync --frozen --no-dev
 
+# The Kubernetes example project (POST /demo) reads REPO_ROOT/data, which is /srv/data here. data/ sits outside
+# this build context, so it comes in as a named context: docker build --build-context data=data backend
+COPY --from=data k8s-docs /srv/data/k8s-docs
+COPY --from=data k8s_testset.json /srv/data/k8s_testset.json
+
 RUN useradd --create-home --uid 10001 app && mkdir -p /data && chown app /data
 USER app
 
