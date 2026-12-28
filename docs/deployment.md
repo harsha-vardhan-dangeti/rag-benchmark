@@ -12,7 +12,6 @@ push to `main`. Locally, everything runs on your machine (see [Setup](setup.md))
 - [Running it](#running-it)
 - [The website build](#the-website-build)
 - [The backend locally with Docker Compose](#the-backend-locally-with-docker-compose)
-- [Moving off Vercel](#moving-off-vercel)
 - [Environment variables](#environment-variables)
 
 ## The AWS architecture
@@ -88,7 +87,9 @@ and the IP address, about $7 a month. The data disk keeps the database. Start it
 may be limited to its home region: every other region refuses EC2, Cognito and the rest. Find yours by
 checking which region `aws ec2 describe-vpcs --region <region>` works in, and set `region` in
 `terraform.tfvars`. `aws freetier get-account-plan-state --region us-east-1` shows the credits left and when the
-plan ends.
+plan ends. A new free-plan account can also be refused CloudFront ("your account must be verified") and later
+EC2 itself, until AWS has seen enough usage to lift its new-account limits, with no date given. An account on a
+paid plan does not have these limits, so use one for this setup.
 
 ## First-time setup
 
@@ -262,14 +263,6 @@ flowchart TB
   they point inside the compose network.
 - Scale evaluation by running more eval workers: `docker compose --profile app up -d --scale eval-worker=3`.
   Batches are independent jobs, so they spread across workers.
-
-## Moving off Vercel
-
-Until the AWS site is live, the Vercel project keeps deploying the old static site on each push
-(`vercel.json`, `.vercelignore`). Once `site_url` works:
-
-1. In the Vercel dashboard, disconnect the Git repository or delete the project.
-2. Delete `vercel.json`, `.vercelignore` and the `.vercel/` folder from the repository.
 
 ## Environment variables
 

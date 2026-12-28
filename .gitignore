@@ -24,6 +24,5 @@ web/dist/
 .vscode/
 .claude/settings.local.json
 
-# Vercel: the built site and the CLI's project link
+# The built site (scripts/build-site.sh)
 site/
-.vercel

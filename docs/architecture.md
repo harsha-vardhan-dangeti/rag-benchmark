@@ -335,9 +335,7 @@ The scoreboard reports cost in rupees using `USD_TO_INR` (default 84).
 These are true of the code today. Each is a place to be careful, not a hidden feature.
 
 - Google Drive is not a document source. Upload files or link a public GitHub folder.
-- The AWS setup in `infra/` passes `terraform validate`, and the Cognito and S3 code is tested against fakes
-  (a locally signed token, and moto). It has not yet been applied to a real AWS account.
+- Production runs on AWS (`infra/`, see [Deployment](deployment.md)). It is a single EC2 server, so a restart is a
+  few minutes of downtime and database backups are nightly dumps.
 - The LLM judge, drafting and OpenAI answering are tested against a fake client, not the OpenAI API.
 - Migrations only go forward. There is no down-migration; schema changes are new numbered `.sql` files.
-- Until the AWS stack is applied, the old Vercel site is still live and has no public API behind it (see
-  [Deployment](deployment.md#moving-off-vercel)).

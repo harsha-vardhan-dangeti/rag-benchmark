@@ -220,8 +220,8 @@ What's built and what isn't:
 - Google Drive folders are not supported yet; upload files or link a public GitHub folder.
 - The LLM judge, LLM drafting and OpenAI answering are tested against a fake model, not against the OpenAI API.
   The numbers above are from offline mode.
-- The AWS deployment (`infra/`: Terraform for CloudFront, S3, EC2, Cognito and more) is written and validated,
-  but not yet applied to a real AWS account. Local development uses dev mode and disk storage.
+- Production runs on AWS (`infra/`: Terraform for CloudFront, S3, EC2, Cognito and more), deployed by GitHub
+  Actions on every push to `main`. Local development uses dev mode and disk storage.
 - Pricing tiers on the landing page are a sketch. There are no payments.
 
 ---
