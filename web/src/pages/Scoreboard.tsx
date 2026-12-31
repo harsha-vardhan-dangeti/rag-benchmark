@@ -5,6 +5,7 @@ import { isFinal, useGate, useResults, useRun, useSetBaseline } from '@/api/hook
 import type { RunResult } from '@/api/client'
 import { ErrorNote, Guide, Loading, Panel, ScoreBar, Status, TargetMark } from '@/components/bits'
 import { Explain, Term } from '@/components/Term'
+import { CompareSetups } from '@/components/CompareSetups'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/input'
 import { inr, int, METRIC_LABELS, METRIC_ORDER, modelName, ms, score, usd, when } from '@/lib/format'
@@ -111,6 +112,14 @@ export function Scoreboard() {
         </Guide>
       )}
       {summary && <Board summary={summary} questions={questions} />}
+
+      {final && summary && summary.setups.filter((s) => s.n > 0).length >= 2 && (
+        <CompareSetups
+          runId={runId}
+          setups={summary.setups.filter((s) => s.n > 0).map((s) => ({ setup_id: s.setup_id, name: s.name, rank: s.rank }))}
+          recommendedId={summary.recommended_setup_id}
+        />
+      )}
 
       {gate.data && <GatePanel gate={gate.data} />}
       {summary && <Drilldown runId={runId} names={names} basis={summary.quality_basis} />}

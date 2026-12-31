@@ -2509,6 +2509,146 @@
     }
    }
   },
+  "/runs/{run_id}/compare": {
+   "get": {
+    "tags": [
+     "runs"
+    ],
+    "summary": "Compare Runs",
+    "description": "Two setups of one run, question by question: counts per pass/fail group, and one group's questions (paged).",
+    "operationId": "compare_runs_runs__run_id__compare_get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "a",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "A"
+      }
+     },
+     {
+      "name": "b",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "B"
+      }
+     },
+     {
+      "name": "group",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "only_a",
+          "only_b",
+          "both_fail",
+          "both_pass"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Group"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "x-org-id",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Org-Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CompareOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/runs/{run_id}/gate": {
    "post": {
     "tags": [
@@ -3632,6 +3772,286 @@
      "files"
     ],
     "title": "Body_upload_document_set_projects__project_id__document_sets_post"
+   },
+   "CompareItem": {
+    "properties": {
+     "test_case_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Test Case Id"
+     },
+     "position": {
+      "type": "integer",
+      "title": "Position"
+     },
+     "question": {
+      "type": "string",
+      "title": "Question"
+     },
+     "reference_answer": {
+      "type": "string",
+      "title": "Reference Answer"
+     },
+     "evidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence"
+     },
+     "a": {
+      "$ref": "#/components/schemas/CompareSide"
+     },
+     "b": {
+      "$ref": "#/components/schemas/CompareSide"
+     }
+    },
+    "type": "object",
+    "required": [
+     "test_case_id",
+     "position",
+     "question",
+     "reference_answer",
+     "evidence",
+     "a",
+     "b"
+    ],
+    "title": "CompareItem"
+   },
+   "CompareOut": {
+    "properties": {
+     "summary": {
+      "$ref": "#/components/schemas/CompareSummary"
+     },
+     "group": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "only_a",
+         "only_b",
+         "both_fail",
+         "both_pass"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/CompareItem"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "summary",
+     "group",
+     "total",
+     "items"
+    ],
+    "title": "CompareOut"
+   },
+   "CompareSetupStats": {
+    "properties": {
+     "setup_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Setup Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "quality": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quality"
+     },
+     "p95_latency_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "P95 Latency Ms"
+     },
+     "cost_usd_per_q": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost Usd Per Q"
+     },
+     "cost_inr_per_q": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost Inr Per Q"
+     }
+    },
+    "type": "object",
+    "required": [
+     "setup_id",
+     "name",
+     "quality",
+     "p95_latency_ms",
+     "cost_usd_per_q",
+     "cost_inr_per_q"
+    ],
+    "title": "CompareSetupStats",
+    "description": "A setup's figures over the compared questions only."
+   },
+   "CompareSide": {
+    "properties": {
+     "answer": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Answer"
+     },
+     "contexts": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Contexts"
+     },
+     "evidence_rank": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence Rank",
+      "description": "Where the passage with the evidence quote came, 1-based; null if not retrieved or no quote."
+     },
+     "quality": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quality"
+     },
+     "scores": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Scores"
+     },
+     "latency_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latency Ms"
+     },
+     "cost_usd": {
+      "type": "number",
+      "title": "Cost Usd"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     }
+    },
+    "type": "object",
+    "required": [
+     "answer",
+     "contexts",
+     "evidence_rank",
+     "quality",
+     "scores",
+     "latency_ms",
+     "cost_usd",
+     "error"
+    ],
+    "title": "CompareSide",
+    "description": "One setup's answer to one question."
+   },
+   "CompareSummary": {
+    "properties": {
+     "compared": {
+      "type": "integer",
+      "title": "Compared",
+      "description": "Questions both setups answered."
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Counts"
+     },
+     "a": {
+      "$ref": "#/components/schemas/CompareSetupStats"
+     },
+     "b": {
+      "$ref": "#/components/schemas/CompareSetupStats"
+     }
+    },
+    "type": "object",
+    "required": [
+     "compared",
+     "counts",
+     "a",
+     "b"
+    ],
+    "title": "CompareSummary"
    },
    "DemoOut": {
     "properties": {

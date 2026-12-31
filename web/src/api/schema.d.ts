@@ -505,6 +505,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/{run_id}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Runs
+         * @description Two setups of one run, question by question: counts per pass/fail group, and one group's questions (paged).
+         */
+        get: operations["compare_runs_runs__run_id__compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs/{run_id}/gate": {
         parameters: {
             query?: never;
@@ -786,6 +806,98 @@ export interface components {
             name: string;
             /** Files */
             files: string[];
+        };
+        /** CompareItem */
+        CompareItem: {
+            /**
+             * Test Case Id
+             * Format: uuid
+             */
+            test_case_id: string;
+            /** Position */
+            position: number;
+            /** Question */
+            question: string;
+            /** Reference Answer */
+            reference_answer: string;
+            /** Evidence */
+            evidence: string | null;
+            a: components["schemas"]["CompareSide"];
+            b: components["schemas"]["CompareSide"];
+        };
+        /** CompareOut */
+        CompareOut: {
+            summary: components["schemas"]["CompareSummary"];
+            /** Group */
+            group: ("only_a" | "only_b" | "both_fail" | "both_pass") | null;
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["CompareItem"][];
+        };
+        /**
+         * CompareSetupStats
+         * @description A setup's figures over the compared questions only.
+         */
+        CompareSetupStats: {
+            /**
+             * Setup Id
+             * Format: uuid
+             */
+            setup_id: string;
+            /** Name */
+            name: string;
+            /** Quality */
+            quality: number | null;
+            /** P95 Latency Ms */
+            p95_latency_ms: number | null;
+            /** Cost Usd Per Q */
+            cost_usd_per_q: number | null;
+            /** Cost Inr Per Q */
+            cost_inr_per_q: number | null;
+        };
+        /**
+         * CompareSide
+         * @description One setup's answer to one question.
+         */
+        CompareSide: {
+            /** Answer */
+            answer: string | null;
+            /** Contexts */
+            contexts: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Evidence Rank
+             * @description Where the passage with the evidence quote came, 1-based; null if not retrieved or no quote.
+             */
+            evidence_rank: number | null;
+            /** Quality */
+            quality: number | null;
+            /** Scores */
+            scores: {
+                [key: string]: unknown;
+            };
+            /** Latency Ms */
+            latency_ms: number | null;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Error */
+            error: string | null;
+        };
+        /** CompareSummary */
+        CompareSummary: {
+            /**
+             * Compared
+             * @description Questions both setups answered.
+             */
+            compared: number;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            a: components["schemas"]["CompareSetupStats"];
+            b: components["schemas"]["CompareSetupStats"];
         };
         /** DemoOut */
         DemoOut: {
@@ -2727,6 +2839,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_runs_runs__run_id__compare_get: {
+        parameters: {
+            query: {
+                a: string;
+                b: string;
+                group?: ("only_a" | "only_b" | "both_fail" | "both_pass") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-org-id"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareOut"];
                 };
             };
             /** @description Validation Error */

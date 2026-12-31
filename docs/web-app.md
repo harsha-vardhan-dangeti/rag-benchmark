@@ -48,7 +48,7 @@ flowchart TD
             review["test-sets/:tsId<br/>TestSetReview.tsx<br/>approve, edit, delete, freeze"]
             setups["setups<br/>Setups.tsx"]
             runs["runs<br/>Runs.tsx"]
-            board["runs/:runId<br/>Scoreboard.tsx<br/>ranking, insights, per-question results,<br/>set baseline"]
+            board["runs/:runId<br/>Scoreboard.tsx<br/>ranking, insights, compare two setups,<br/>per-question results, set baseline"]
         end
     end
     projects --> project
@@ -86,6 +86,25 @@ Polling is built into the queries that watch background work, and switches itsel
 | `useRun` | 2.5 s | the run is not `completed`, `failed` or `budget_exceeded` |
 
 Query defaults (in `main.tsx`): one retry, no refetch on window focus, data fresh for 5 seconds.
+
+## Compare two setups
+
+The scoreboard's **Compare two setups** section (`components/CompareSetups.tsx`, below the board) shows two setups
+of a finished run question by question, from `GET /runs/{id}/compare` through `useCompare`:
+
+- **Picking the pair.** Two selects and a swap button. By default B is the recommended setup and A the best-ranked
+  other one. The pair lives in the URL (`?a=…&b=…`), so the view can be shared; ids that are not setups of this
+  run fall back to the defaults.
+- **Summary line.** How many questions B fixes and breaks relative to A, both fail and both pass, then the p95
+  latency and per-question cost difference (B minus A).
+- **Groups.** "Only B passed", "Only A passed", "Both failed", "Both passed". A question passes with no error and
+  quality ≥ 0.5 (`pass_mark` in the glossary). The first two open by default. A group fetches its questions only
+  when open, 50 at a time, with "Show more".
+- **Rows.** Each side shows quality, the evidence rank ("evidence at #1", "evidence not in top 5", or "no evidence
+  quote") and latency. Expanding a row shows the correct answer, the evidence, both answers and both passage lists.
+- **Links to a question.** `?q=<test_case_id>` finds the question's group from its results (`useResults` with
+  `test_case_id`), opens that group, loads pages until the question appears, expands it and scrolls to it. Insight
+  examples on the board link here with `?a=<other setup>&b=<recommended>&q=…#compare`.
 
 ## The guided journey
 
@@ -191,6 +210,7 @@ web/src/
     Intro.tsx           first-open tour
     Help.tsx            help panel
     Term.tsx            glossary terms and ? icons
+    CompareSetups.tsx   the scoreboard's Compare two setups section
     bits.tsx            TargetMark, Status, Panel, ScoreBar, Guide, Loading, Empty, ErrorNote
     ui/                 button, dialog, input primitives
   lib/

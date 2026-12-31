@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, unwrap, uploadFiles, type Run, type Schemas } from './client'
+import { api, unwrap, uploadFiles, type CompareGroup, type Run, type Schemas } from './client'
 
 const FINAL_RUN = new Set(['completed', 'failed', 'budget_exceeded'])
 
@@ -197,6 +197,18 @@ export const useResults = (
     enabled,
     queryKey: ['results', runId, query],
     queryFn: async () => unwrap(await api.GET('/runs/{run_id}/results', { params: { path: { run_id: runId }, query } })),
+  })
+
+/** Two setups of one run: the summary, plus one group's questions when `group` is set. */
+export const useCompare = (
+  runId: string,
+  query: { a: string; b: string; group?: CompareGroup; limit?: number; offset?: number },
+  enabled = true,
+) =>
+  useQuery({
+    enabled,
+    queryKey: ['compare', runId, query],
+    queryFn: async () => unwrap(await api.GET('/runs/{run_id}/compare', { params: { path: { run_id: runId }, query } })),
   })
 
 export function useStartRun(projectId: string) {

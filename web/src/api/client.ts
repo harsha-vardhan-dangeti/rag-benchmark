@@ -23,6 +23,9 @@ export type TestCase = Schemas['TestCaseOut']
 export type Setup = Schemas['SetupOut']
 export type Run = Schemas['RunOut']
 export type RunResult = Schemas['RunResultOut']
+export type CompareOut = Schemas['CompareOut']
+export type CompareItem = Schemas['CompareItem']
+export type CompareGroup = NonNullable<CompareOut['group']>
 
 export class ApiError extends Error {
   status: number

@@ -106,6 +106,14 @@ export const GLOSSARY = {
     term: 'Answer F1',
     text: "How many words the bot's answer shares with the reference answer. A rough check used when no AI grader is available.",
   },
+  pass_mark: {
+    term: 'Pass mark',
+    text: 'A question passes when its quality is 0.5 or higher and it had no error. A small change in score only counts when it crosses this line.',
+  },
+  evidence_rank: {
+    term: 'Evidence rank',
+    text: "Where the passage containing the evidence quote came in the setup's search results. \"Not in top 5\" means search didn't return it at all.",
+  },
   latency: {
     term: 'p50 and p95 latency',
     text: 'How long an answer takes. p50 is the typical time; p95 is the slow case: 95 answers in 100 are faster than this.',
