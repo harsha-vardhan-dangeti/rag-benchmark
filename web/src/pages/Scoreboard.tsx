@@ -222,7 +222,7 @@ function Board({ summary, questions }: { summary: Summary; questions: Record<str
       {!!summary.insights.length && (
         <div className="space-y-px bg-rule">
           {summary.insights.map((i) => (
-            <InsightRow key={i.vs_setup_id} i={i} questions={questions} />
+            <InsightRow key={i.vs_setup_id} i={i} questions={questions} recommendedId={summary.recommended_setup_id} />
           ))}
         </div>
       )}
@@ -230,7 +230,7 @@ function Board({ summary, questions }: { summary: Summary; questions: Record<str
   )
 }
 
-function InsightRow({ i, questions }: { i: Insight; questions: Record<string, string> }) {
+function InsightRow({ i, questions, recommendedId }: { i: Insight; questions: Record<string, string>; recommendedId: string | null }) {
   const [open, setOpen] = useState(false)
   const hasExamples = i.examples_better.length + i.examples_worse.length > 0
   return (
@@ -250,26 +250,45 @@ function InsightRow({ i, questions }: { i: Insight; questions: Record<string, st
       )}
       {open && (
         <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <Examples title="Where it did better" items={i.examples_better} questions={questions} />
-          <Examples title="Where it did worse" items={i.examples_worse} questions={questions} />
+          <Examples title="Where it did better" items={i.examples_better} questions={questions} vsSetupId={i.vs_setup_id} recommendedId={recommendedId} />
+          <Examples title="Where it did worse" items={i.examples_worse} questions={questions} vsSetupId={i.vs_setup_id} recommendedId={recommendedId} />
         </div>
       )}
     </div>
   )
 }
 
-function Examples({ title, items, questions }: { title: string; items: Example[]; questions: Record<string, string> }) {
+function Examples({
+  title,
+  items,
+  questions,
+  vsSetupId,
+  recommendedId,
+}: {
+  title: string
+  items: Example[]
+  questions: Record<string, string>
+  vsSetupId: string
+  recommendedId: string | null
+}) {
   return (
     <div>
       <h4 className="text-sm font-medium">{title}</h4>
       {items.length ? (
         <ul className="mt-2 space-y-2 text-sm">
           {items.map((e) => (
-            <li key={e.test_case_id} className="rounded-md bg-white px-3 py-2 ring-1 ring-rule">
-              <span className="block">{questions[e.test_case_id] ?? 'Loading question…'}</span>
-              <span className="num block text-xs text-steel">
-                {e.winner.toFixed(2)} vs {e.other.toFixed(2)}
-              </span>
+            <li key={e.test_case_id}>
+              {/* Opens this question in Compare two setups, with this pair selected. */}
+              <Link
+                to={recommendedId ? { search: `?a=${vsSetupId}&b=${recommendedId}&q=${e.test_case_id}`, hash: 'compare' } : { hash: 'compare' }}
+                preventScrollReset
+                className="block rounded-md bg-white px-3 py-2 ring-1 ring-rule hover:ring-steel-light"
+              >
+                <span className="block">{questions[e.test_case_id] ?? 'Loading question…'}</span>
+                <span className="num block text-xs text-steel">
+                  {e.winner.toFixed(2)} vs {e.other.toFixed(2)} · compare side by side
+                </span>
+              </Link>
             </li>
           ))}
         </ul>

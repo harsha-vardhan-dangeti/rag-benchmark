@@ -109,7 +109,8 @@ export function CompareSetups({ runId, setups, recommendedId }: { runId: string;
           <div className="mt-4 space-y-3">
             {ORDER.map((g) => (
               <Group
-                key={`${a}-${b}-${g}`}
+                // A new pair or a new linked question starts the groups afresh.
+                key={`${a}-${b}-${g}-${q ?? ''}`}
                 runId={runId}
                 a={a}
                 b={b}
