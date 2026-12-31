@@ -3,19 +3,36 @@
 from __future__ import annotations
 
 from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.common import get_owned, get_project
 from app.api.setups import _ready
 from app.auth import Principal, get_principal
+from app.config import get_settings
 from app.db import execute, one, rows, tenant_tx
+from app.evaluation.compare import compare_setups
 from app.evaluation.gate import evaluate_gate
 from app.evaluation.report import question_quality, quality_basis
 from app.jobqueue import EVAL, create_job, enqueue
 from app.keys import llm_for_org
 from app.limits import monthly_usage
-from app.schemas import BaselineIn, BaselineOut, GateConfig, GateOut, ResultsPage, RunIn, RunOut, RunResultOut
+from app.schemas import (
+    BaselineIn,
+    BaselineOut,
+    CompareGroup,
+    CompareItem,
+    CompareOut,
+    CompareSetupStats,
+    CompareSummary,
+    GateConfig,
+    GateOut,
+    ResultsPage,
+    RunIn,
+    RunOut,
+    RunResultOut,
+)
 from app.workers.evaluate import select_cases, start_run
 
 router = APIRouter(tags=["runs"])
@@ -138,6 +155,49 @@ def read_results(
     res.sort(key=keyed[sort])
     page = res[offset : offset + limit]
     return ResultsPage(total=len(res), items=[RunResultOut(**{k: r[k] for k in RunResultOut.model_fields}) for r in page])
+
+
+@router.get("/runs/{run_id}/compare", response_model=CompareOut)
+def compare_runs(
+    run_id: str,
+    a: UUID,
+    b: UUID,
+    group: CompareGroup | None = None,
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    p: Principal = Depends(get_principal),
+) -> CompareOut:
+    """Two setups of one run, question by question: counts per pass/fail group, and one group's questions (paged)."""
+    with tenant_tx(p.org_id) as conn:
+        run = get_owned(conn, p, "runs", "run_id", run_id, "Run")
+        res = rows(conn, """
+            SELECT rr.*, tc.question, tc.reference_answer, tc.evidence, tc.position FROM run_results rr
+            JOIN test_cases tc ON tc.test_case_id = rr.test_case_id
+            WHERE rr.run_id = :r""", {"r": run_id})
+    if a == b:
+        raise HTTPException(422, "Pick two different setups.")
+    answered = {str(r["setup_id"]) for r in res}
+    if str(a) not in answered or str(b) not in answered:
+        raise HTTPException(422, "That setup has no results in this run.")
+    for r in res:
+        r["cost_usd"] = float(r["cost_usd"])
+    out = compare_setups(res, str(a), str(b))
+
+    names = (run.get("snapshot") or {}).get("setups") or {}
+    rate = get_settings().usd_to_inr
+
+    def stats(sid: UUID, s: dict) -> CompareSetupStats:
+        usd = s["cost_usd_per_q"]
+        return CompareSetupStats(setup_id=sid, name=(names.get(str(sid)) or {}).get("name") or str(sid), **s,
+                                 cost_inr_per_q=round(usd * rate, 4) if usd is not None else None)
+
+    items = out["groups"][group] if group else []
+    return CompareOut(
+        summary=CompareSummary(compared=out["compared"], counts=out["counts"], a=stats(a, out["a"]), b=stats(b, out["b"])),
+        group=group,
+        total=len(items),
+        items=[CompareItem(**i) for i in items[offset : offset + limit]],
+    )
 
 
 @router.post("/runs/{run_id}/gate", response_model=GateOut)

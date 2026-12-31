@@ -111,6 +111,7 @@ as is.
 | `GET` | `/projects/{id}/runs` | Newest first, `?limit=50`. |
 | `GET` | `/runs/{id}` | Status, progress (`jobs_done` of `jobs_total`), tokens, cost, `job_id` and, once finished, `summary`. |
 | `GET` | `/runs/{id}/results` | Per-question answers, passages and scores. Filters: `setup_id`, `test_case_id`, `failed_only`. Sort: `position`, `worst`, `best`, `slowest`. Paged with `limit` (max 500) and `offset`. |
+| `GET` | `/runs/{id}/compare` | Two setups of one run, question by question. Query: `a`, `b` (setup ids), optional `group` (`only_a`, `only_b`, `both_fail`, `both_pass`), `limit` (max 500), `offset`. Always returns `summary` (counts per group over the questions both answered, and each setup's quality, p95 latency and cost per question); `items` holds the chosen group, empty without one. A question passes with no error and quality ≥ 0.5. 422 for the same setup twice or a setup with no results in the run. |
 | `POST` | `/runs/{id}/gate` | Apply floors and baseline comparison to a finished run. Returns `passed`, `reasons`, `checks`, the 5 lowest-scoring questions and the summary. |
 | `POST` | `/projects/{id}/baselines` | `{run_id, setup_ids?}`: make a completed run the baseline. |
 | `GET` | `/projects/{id}/baselines` | Current baseline per setup. |

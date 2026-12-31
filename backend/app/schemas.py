@@ -295,6 +295,57 @@ class ResultsPage(BaseModel):
     items: list[RunResultOut]
 
 
+CompareGroup = Literal["only_a", "only_b", "both_fail", "both_pass"]
+
+
+class CompareSide(BaseModel):
+    """One setup's answer to one question."""
+
+    answer: str | None
+    contexts: list[dict[str, Any]]
+    evidence_rank: int | None = Field(description="Where the passage with the evidence quote came, 1-based; null if not retrieved or no quote.")
+    quality: float | None
+    scores: dict[str, Any]
+    latency_ms: int | None
+    cost_usd: float
+    error: str | None
+
+
+class CompareItem(BaseModel):
+    test_case_id: UUID
+    position: int
+    question: str
+    reference_answer: str
+    evidence: str | None
+    a: CompareSide
+    b: CompareSide
+
+
+class CompareSetupStats(BaseModel):
+    """A setup's figures over the compared questions only."""
+
+    setup_id: UUID
+    name: str
+    quality: float | None
+    p95_latency_ms: int | None
+    cost_usd_per_q: float | None
+    cost_inr_per_q: float | None
+
+
+class CompareSummary(BaseModel):
+    compared: int = Field(description="Questions both setups answered.")
+    counts: dict[str, int]
+    a: CompareSetupStats
+    b: CompareSetupStats
+
+
+class CompareOut(BaseModel):
+    summary: CompareSummary
+    group: CompareGroup | None
+    total: int
+    items: list[CompareItem]
+
+
 class GateOut(BaseModel):
     run_id: UUID
     passed: bool
