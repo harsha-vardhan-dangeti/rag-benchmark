@@ -1,8 +1,9 @@
 """Two setups of one run, question by question (the scoreboard's Compare two setups view).
 
 Every question both setups answered goes into one of four groups by whether each setup passed it. A question
-passes when it has no error and its quality is at least PASS_MARK (the same rule as the results drill-down's
-"failed only" filter). Quality per question is computed exactly as the scoreboard does, over the run's basis.
+passes when it has no error and its quality is at least PASS_MARK. A question with no quality (nothing could be
+scored) counts as failed here, unlike the results drill-down's "failed only" filter, which leaves it out.
+Quality per question is computed exactly as the scoreboard does, over the run's basis.
 """
 
 from __future__ import annotations

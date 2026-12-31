@@ -213,6 +213,7 @@ Rules the layers follow:
 | `backend/app/evaluation/judge.py` | LLM-judge metrics after the RAGAS definitions, or the `ragas` library itself. |
 | `backend/app/evaluation/report.py` | Scoreboard: per-setup means, percentiles, ranking, recommendation, insights. |
 | `backend/app/evaluation/gate.py` | CI gate: metric floors and allowed drop from the baseline. |
+| `backend/app/evaluation/compare.py` | Compare two setups of one run: groups shared questions by who passed (quality ≥ 0.5, no error), with evidence rank and per-setup figures. |
 | `backend/app/workers/ingest.py` | Ingest job: parse pending files, work out the needed indexes, build each one. |
 | `backend/app/workers/evaluate.py` | Drafting job, run start, per-batch evaluation, run finalisation. |
 | `backend/app/workers/run.py` | Worker entry point: `python -m app.workers.run [ingest] [eval] [all]`. |

@@ -171,10 +171,6 @@ function Group(props: {
       </button>
       {isOpen && count > 0 && (
         <div className="border-t border-rule">
-          <div className="hidden grid-cols-2 gap-4 bg-white px-4 py-2 text-xs text-steel md:grid md:pl-11">
-            <span>{props.nameA}</span>
-            <span>{props.nameB}</span>
-          </div>
           {Array.from({ length: pages }, (_, i) => (
             <GroupPage key={i} {...props} offset={i * PAGE} onLoaded={(has) => report(i, has)} />
           ))}
@@ -200,6 +196,8 @@ function GroupPage({
   seek,
   offset,
   onLoaded,
+  nameA,
+  nameB,
 }: {
   runId: string
   a: string
@@ -208,6 +206,8 @@ function GroupPage({
   seek: string | null
   offset: number
   onLoaded: (hasSeek: boolean) => void
+  nameA: string
+  nameB: string
 }) {
   const page = useCompare(runId, { a, b, group, limit: PAGE, offset })
   const items = page.data?.items
@@ -222,12 +222,12 @@ function GroupPage({
   if (!items) return <div className="px-4 py-2"><Loading /></div>
   return (
     <ul className="divide-y divide-rule">
-      {items.map((i) => <Row key={i.test_case_id} item={i} startOpen={i.test_case_id === seek} />)}
+      {items.map((i) => <Row key={i.test_case_id} item={i} startOpen={i.test_case_id === seek} nameA={nameA} nameB={nameB} />)}
     </ul>
   )
 }
 
-function Row({ item, startOpen }: { item: CompareItem; startOpen: boolean }) {
+function Row({ item, startOpen, nameA, nameB }: { item: CompareItem; startOpen: boolean; nameA: string; nameB: string }) {
   const [toggled, setToggled] = useState<boolean | null>(null)
   const open = toggled ?? startOpen
   const ref = useRef<HTMLLIElement>(null)
@@ -242,35 +242,40 @@ function Row({ item, startOpen }: { item: CompareItem; startOpen: boolean }) {
         <span className="min-w-0 flex-1">
           <span className="block">{item.question}</span>
           <span className="num mt-1.5 grid gap-1 text-xs md:grid-cols-2 md:gap-4">
-            <SideLine side={item.a} hasEvidence={item.evidence !== null} />
-            <SideLine side={item.b} hasEvidence={item.evidence !== null} />
+            <SideLine name={nameA} side={item.a} hasEvidence={item.evidence !== null} />
+            <SideLine name={nameB} side={item.b} hasEvidence={item.evidence !== null} />
           </span>
         </span>
       </button>
-      {open && <RowDetail item={item} />}
+      {open && <RowDetail item={item} nameA={nameA} nameB={nameB} />}
     </li>
   )
 }
 
+/** Where search put the evidence. Null for an answer that errored: its error says what went wrong. */
 function evidenceText(side: Side, hasEvidence: boolean) {
+  if (side.error) return null
   if (!hasEvidence) return 'no evidence quote'
   if (side.evidence_rank !== null) return `evidence at #${side.evidence_rank}`
+  if (!side.contexts.length) return 'no passages returned'
   return `evidence not in top ${side.contexts.length}`
 }
 
-function SideLine({ side, hasEvidence }: { side: Side; hasEvidence: boolean }) {
+function SideLine({ name, side, hasEvidence }: { name: string; side: Side; hasEvidence: boolean }) {
   const ok = passed(side)
+  const evidence = evidenceText(side, hasEvidence)
   return (
     <span className="flex flex-wrap items-center gap-x-3 text-steel">
+      <span className="w-full truncate text-ink-soft md:w-auto md:max-w-48">{name}</span>
       <span className={cn('font-medium', ok ? 'text-pass' : 'text-fail')}>{score(side.quality, 2)}</span>
-      <span>{evidenceText(side, hasEvidence)}</span>
+      {evidence && <span>{evidence}</span>}
       <span>{ms(side.latency_ms)}</span>
       {side.error && <span className="text-fail">{side.error}</span>}
     </span>
   )
 }
 
-function RowDetail({ item }: { item: CompareItem }) {
+function RowDetail({ item, nameA, nameB }: { item: CompareItem; nameA: string; nameB: string }) {
   return (
     <div className="space-y-4 bg-white px-4 pb-5 pt-1 md:pl-12">
       <div className="grid gap-3 text-sm md:grid-cols-2">
@@ -286,20 +291,23 @@ function RowDetail({ item }: { item: CompareItem }) {
         )}
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
-        <SideDetail side={item.a} />
-        <SideDetail side={item.b} />
+        <SideDetail name={nameA} side={item.a} />
+        <SideDetail name={nameB} side={item.b} />
       </div>
     </div>
   )
 }
 
-function SideDetail({ side }: { side: Side }) {
+function SideDetail({ name, side }: { name: string; side: Side }) {
   const ctx = side.contexts as Passage[]
   return (
     <div className="min-w-0">
+      <h3 className="mb-2 border-b border-rule pb-1 text-base font-semibold">{name}</h3>
+      {side.error && <p className="mb-2 text-sm text-fail">{side.error}</p>}
       <h4 className="text-sm font-medium">Answer</h4>
       <p className="mt-1 whitespace-pre-wrap text-sm">{side.answer ?? <span className="text-steel">No answer.</span>}</p>
       <h4 className="mt-3 text-sm font-medium">Passages search returned</h4>
+      {!ctx.length && <p className="mt-1 text-sm text-steel">None.</p>}
       <ol className="mt-2 space-y-2">
         {ctx.map((c, i) => (
           <li key={i} className={cn('rounded-md p-3 text-sm ring-1', c.relevant ? 'bg-pass-soft/60 ring-pass/40' : 'bg-panel ring-rule')}>
