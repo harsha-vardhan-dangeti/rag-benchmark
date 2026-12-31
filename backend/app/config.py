@@ -51,7 +51,6 @@ class Settings(BaseSettings):
 
     # Cost reporting.
     usd_to_inr: float = 84.0
-    default_token_budget: int = 2_000_000
 
     cors_origins: str = "http://localhost:5180,http://127.0.0.1:5180"
 

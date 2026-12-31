@@ -8,7 +8,6 @@ dependencies = [
   "uvicorn[standard]>=0.30",
   "sqlalchemy>=2.0.30",
   "psycopg[binary]>=3.2",
-  "pgvector>=0.3.6",
   "pydantic>=2.8",
   "pydantic-settings>=2.4",
   "python-multipart>=0.0.9",
@@ -18,13 +17,11 @@ dependencies = [
   "pypdf>=5.0",
   "beautifulsoup4>=4.12",
   "tiktoken>=0.8",
-  "numpy>=1.26",
   "fastembed>=0.4",
   "flashrank>=0.2.9",
   "openai>=1.50",
   "pyjwt[crypto]>=2.9",
   "cryptography>=43",
-  "pyyaml>=6",
   "boto3>=1.35",
 ]
 

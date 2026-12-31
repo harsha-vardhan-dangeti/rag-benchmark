@@ -69,7 +69,8 @@ flowchart LR
 
 ## What it costs
 
-On-demand prices for Sydney (ap-southeast-2), from the AWS Pricing API in December 2026:
+On-demand prices for Sydney (ap-southeast-2), from the AWS Pricing API in December 2026. Production runs in
+Mumbai (ap-south-1), where prices differ slightly; check the AWS Pricing Calculator for your region.
 
 | Item | Price | Per month, always on |
 |---|---|---|
@@ -290,7 +291,6 @@ On AWS the backend's values live in SSM Parameter Store under `/ragbench/` ([`in
 | `DEFAULT_EMBEDDING_MODEL`, `DEFAULT_ANSWER_MODEL`, `DEFAULT_JUDGE_MODEL` | empty | `provider:name` overrides |
 | `JUDGE_BACKEND` | `builtin` | `builtin` or `ragas` (needs `uv sync --extra ragas`) |
 | `USD_TO_INR` | `84` | Cost display |
-| `DEFAULT_TOKEN_BUDGET` | `2000000` | Fallback run budget |
 | `CORS_ORIGINS` | `http://localhost:5180,http://127.0.0.1:5180` | Comma-separated allowed origins |
 | `INLINE_JOBS` | `false` | Run jobs in-process instead of Redis (tests, scripts) |
 

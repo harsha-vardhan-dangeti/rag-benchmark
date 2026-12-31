@@ -18,7 +18,6 @@ own answers. A judge failure on one question is stored as a missing score, not a
 
 from __future__ import annotations
 
-import json
 import math
 from dataclasses import dataclass, field
 from typing import Any
@@ -203,6 +202,3 @@ def make_judge(backend: str, llm: LLMClient, model: str | None, embedding_model:
         return RagasJudge(llm, model, embedding_model)
     return BuiltinJudge(llm, model, embedding_model)
 
-
-def describe() -> str:
-    return json.dumps({"metrics": JUDGE_METRICS})

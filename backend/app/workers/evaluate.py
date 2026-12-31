@@ -21,7 +21,7 @@ from app.evaluation.report import summarize
 from app.jobqueue import EVAL, enqueue, set_job, set_run_job
 from app.keys import llm_for_org
 from app.limits import monthly_usage
-from app.llm.adapter import LLMError, Usage, UsageMeter, split_model
+from app.llm.adapter import LLMError, UsageMeter, split_model
 from app.rag.answer import answer as answer_question
 from app.rag.retrieval import retrieve
 from app.workers.ingest import record_usage
@@ -308,6 +308,3 @@ def finalize_run(org_id: str, run_id: str, error: str | None = None) -> None:
         reason = final_error or ("Stopped at the token budget." if status == "budget_exceeded" else "The run failed.")
         set_run_job(org_id, run_id, "failed", str(reason)[:1000])
 
-
-def usage_cost(u: Usage) -> float:
-    return u.cost_usd

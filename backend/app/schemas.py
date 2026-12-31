@@ -123,16 +123,6 @@ class Accepted(BaseModel):
     status: str = "queued"
 
 
-class JobOut(BaseModel):
-    job_id: UUID
-    kind: str
-    ref_id: UUID | None
-    status: str
-    error: str | None
-    created_at: datetime
-    updated_at: datetime
-
-
 class DraftRequest(BaseModel):
     document_set_id: UUID
     name: str = "Draft test set"

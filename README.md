@@ -257,7 +257,7 @@ infra/              Terraform for AWS, and the server's Compose file and deploy 
 ## Development
 
 ```bash
-make test       # 21 backend tests, including the full HTTP loop and tenant isolation
+make test       # backend tests, including the full HTTP loop and tenant isolation
 make build      # type-check and build the web app
 make gen-api    # regenerate the web app's API types after changing backend/app/schemas.py
 make validate   # check every evidence quote in the demo exam against its source

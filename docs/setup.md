@@ -79,7 +79,7 @@ the frozen exam over every setup and prints the scoreboard.
 ```bash
 curl -s localhost:8100/health              # {"status":"ok"}
 curl -s localhost:8100/me | python3 -m json.tool   # dev user, offline_mode: true without a key
-make test                                  # 21 backend tests (needs make db)
+make test                                  # backend tests (needs make db)
 make build                                 # type-check and build the web app
 ```
 

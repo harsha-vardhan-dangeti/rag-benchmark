@@ -22,10 +22,6 @@ class MonthlyUsage:
     limit: int | None
 
     @property
-    def remaining(self) -> int | None:
-        return None if self.limit is None else max(0, self.limit - self.used)
-
-    @property
     def exhausted(self) -> bool:
         return self.limit is not None and self.used >= self.limit
 

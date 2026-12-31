@@ -19,18 +19,10 @@ api.use({
 })
 
 export type Schemas = components['schemas']
-export type Project = Schemas['ProjectOut']
-export type DocumentSet = Schemas['DocumentSetOut']
-export type DocumentSetDetail = Schemas['DocumentSetDetail']
-export type TestSet = Schemas['TestSetOut']
-export type TestSetDetail = Schemas['TestSetDetail']
 export type TestCase = Schemas['TestCaseOut']
 export type Setup = Schemas['SetupOut']
-export type SetupConfig = Schemas['SetupConfig']
 export type Run = Schemas['RunOut']
 export type RunResult = Schemas['RunResultOut']
-export type Gate = Schemas['GateOut']
-export type Me = Schemas['Me']
 
 export class ApiError extends Error {
   status: number

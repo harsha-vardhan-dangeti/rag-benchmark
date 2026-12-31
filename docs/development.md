@@ -120,8 +120,8 @@ flowchart LR
    not be measured", never `0`.
 2. Add it to `ALL_METRICS` and `METRIC_LABELS` in `evaluation/report.py`. If it should count toward quality, add
    it to `JUDGE_METRICS` or `RETRIEVAL_METRICS`, which form the quality basis.
-3. Add its label and plain-language question to `web/src/lib/format.ts` (`METRIC_LABELS`, `METRIC_QUESTIONS`,
-   `METRIC_ORDER`) and to `LABELS` in `.github/actions/rag-gate/gate.py`.
+3. Add its label to `METRIC_LABELS` and `METRIC_ORDER` in `web/src/lib/format.ts`, a plain-language entry to
+   `GLOSSARY` in `web/src/lib/glossary.ts`, and its label to `LABELS` in `.github/actions/rag-gate/gate.py`.
 4. Old runs will not have it. The scoreboard and the gate already skip metrics a run lacks.
 
 ### Support a new file type

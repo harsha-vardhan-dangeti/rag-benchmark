@@ -35,7 +35,7 @@ flowchart TB
     openai["OpenAI API<br/>(optional)"]
     hf["Hugging Face<br/>model downloads"]
     gh["GitHub<br/>public repos"]
-    supa["Amazon Cognito<br/>(sign-in, optional)"]
+    cog["Amazon Cognito<br/>(sign-in, optional)"]
 
     user --> web
     web -->|"JSON over HTTPS"| api
@@ -49,8 +49,8 @@ flowchart TB
     workers -->|"model calls"| openai
     workers -->|"first use"| hf
     workers -->|"fetch files"| gh
-    web -->|"sign in"| supa
-    api -->|"verify ID token (JWKS)"| supa
+    web -->|"sign in"| cog
+    api -->|"verify ID token (JWKS)"| cog
 ```
 
 With no OpenAI key, nothing leaves the machine except the one-time download of the two local models.
@@ -99,14 +99,16 @@ flowchart LR
 flowchart LR
     browser(["Browser"]) --> cf["CloudFront<br/>HTTPS"]
     cf -->|"/ and /projects"| s3[("S3: landing page<br/>and app.html")]
-    cf -->|"/api/*"| ec2["EC2: api, worker, Postgres, Redis<br/>(Docker Compose)"]
+    cf -->|"/api/*"| ec2["EC2: api, one worker for both queues,<br/>Postgres, Redis (Docker Compose)"]
     ec2 --> docs[("S3: documents")]
     ec2 -->|"nightly pg_dump"| bk[("S3: backups")]
     browser -->|"sign in"| cog["Cognito"]
 ```
 
 In production on AWS ([`infra/`](../infra)), one CloudFront address serves the site from S3 and forwards `/api/*`
-to the EC2 server, so the browser calls `/api` on the same origin. See [Deployment](deployment.md#the-aws-architecture).
+to the EC2 server, so the browser calls `/api` on the same origin. The server runs
+[`infra/server/compose.yml`](../infra/server/compose.yml), not the root `docker-compose.yml`: the image comes
+from ECR, one worker serves both queues to fit in 2 GB, and `deploy.sh` runs the migrations before starting the API. See [Deployment](deployment.md#the-aws-architecture).
 
 ## Backend layers
 
@@ -135,7 +137,6 @@ flowchart TB
     subgraph jobs["Background jobs: app/workers"]
         ingest["ingest.py<br/>parse, chunk, embed, index"]
         evaluate["evaluate.py<br/>draft, run, batch, finalize"]
-        sources["sources.py<br/>GitHub folder fetch"]
     end
 
     subgraph domain["Domain"]
@@ -143,6 +144,7 @@ flowchart TB
         evalm["evaluation/<br/>metrics, judge,<br/>report, gate"]
         llm["llm/adapter.py<br/>embeddings, chat,<br/>tokens, prices"]
         presets["presets.py"]
+        sources["sources.py<br/>GitHub folder fetch"]
     end
 
     subgraph infra["Infrastructure"]
@@ -215,16 +217,18 @@ Rules the layers follow:
 | `backend/app/workers/evaluate.py` | Drafting job, run start, per-batch evaluation, run finalisation. |
 | `backend/app/workers/run.py` | Worker entry point: `python -m app.workers.run [ingest] [eval] [all]`. |
 | `backend/migrations/001_init.sql` | The whole schema, the `rag_app` role and row-level security policies. |
+| `backend/migrations/002_close_known_gaps.sql` | Limits document sources to the ones that work, and brings old run jobs in step with their runs. |
 | `backend/scripts/demo.py` | `make demo` (seed) and `make eval` (run and print the scoreboard) without a worker. |
 | `backend/scripts/validate_testset.py` | Checks every evidence quote in the demo exam against its source page. |
-| `backend/tests/` | API loop, tenant isolation, metrics, chunking, gate and judge tests. |
+| `backend/tests/` | API loop, tenant isolation, database rules, metrics, chunking, gate, judge, and Cognito and S3 (without AWS) tests. |
 | `web/src/main.tsx` | Routes and the TanStack Query client. |
 | `web/src/api/` | Typed API client (`client.ts`), query hooks with polling (`hooks.ts`), generated `schema.d.ts`. |
 | `web/src/pages/` | One component per screen. See [Web app](web-app.md). |
 | `web/src/lib/progress.ts` | Works out which step of the journey a project is on and what to do next. |
 | `landing/index.html` | The static marketing page, served at `/`. |
 | `scripts/build-site.sh` | Builds the static site: landing page plus the app as `app.html`. |
-| `infra/` | Terraform for AWS: VPC, EC2 with a data disk, S3, CloudFront, Cognito, ECR, IAM, Parameter Store, Budgets. `infra/server/` holds the server's Compose file, deploy script and backup script. |
+| `docker-compose.yml` | Local Docker: Postgres and Redis for development (`make db`), or the whole backend (`make up`). |
+| `infra/` | Terraform for AWS: VPC, EC2 with a data disk, S3, CloudFront, Cognito, ECR, IAM, Parameter Store, Budgets. `infra/functions/` holds the two CloudFront functions; `infra/server/` holds the server's Compose file, first-boot script, deploy script and backup script. |
 | `.github/workflows/deploy.yml` | Deploys the backend image and the site to AWS on every push to `main`. |
 | `.github/actions/rag-gate/` | The composite GitHub Action and its standard-library Python script. |
 | `data/` | The Kubernetes demo pages (CC BY 4.0) and the 81-question exam. |

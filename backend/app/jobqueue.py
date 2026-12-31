@@ -6,7 +6,6 @@ Jobs retry on failure. With INLINE_JOBS=true they run in-process instead (tests,
 
 from __future__ import annotations
 
-import uuid
 from functools import lru_cache
 from typing import Any, Callable
 
@@ -63,6 +62,3 @@ def set_run_job(org_id: str, run_id: str, status: str, error: str | None = None)
                       "WHERE kind = 'run' AND ref_id = :r AND status IN ('queued', 'running')",
                 {"s": status, "e": error, "r": run_id})
 
-
-def new_id() -> str:
-    return str(uuid.uuid4())

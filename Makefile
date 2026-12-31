@@ -2,7 +2,7 @@
 .DEFAULT_GOAL := help
 UV := cd backend && uv run
 
-.PHONY: help setup db migrate api worker web dev demo review-demo eval test validate gen-api build landing up down
+.PHONY: help setup db migrate api worker web demo eval test validate gen-api build landing up down
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
